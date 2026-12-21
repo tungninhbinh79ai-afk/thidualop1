@@ -1,0 +1,2287 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hệ thống Theo dõi & Đánh giá Thi đua — Trường THPT Nguyễn Du</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #f1f5f9; color: #0f172a; }
+    .nd-gradient { background: linear-gradient(135deg, #003d82 0%, #0b5ed7 65%, #1d4ed8 100%); }
+    .nd-accent-bar { background: linear-gradient(90deg, #0b5ed7 0%, #f97316 100%); }
+    .tab-btn { transition: all 0.18s ease; }
+    .tab-btn.active { background-color: #0b5ed7; color: #ffffff; box-shadow: 0 4px 12px rgba(11, 94, 215, 0.28); }
+    .subtab-btn.active { background-color: #fff7ed; color: #c2410c; border-color: #f97316; font-weight: 700; }
+    .table-sticky thead th { position: sticky; top: 0; z-index: 10; }
+    .scrollbar-thin::-webkit-scrollbar { height: 7px; width: 7px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    @media print {
+      body { background: #fff !important; }
+      .no-print { display: none !important; }
+      #printArea { display: block !important; }
+      .print-break { page-break-before: always; }
+      table { border-collapse: collapse !important; width: 100% !important; font-size: 11px !important; }
+      th, td { border: 1px solid #334155 !important; padding: 3px 5px !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+<!-- TOAST CONTAINER -->
+<div id="toastContainer" class="no-print fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+<!-- CUSTOM MODAL -->
+<div id="modalOverlay" class="no-print fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+    <div class="nd-gradient px-5 py-3.5 text-white flex items-center justify-between">
+      <h3 id="modalTitle" class="font-bold text-base">Xác nhận</h3>
+      <button id="modalCloseBtn" class="text-white/80 hover:text-white p-1 rounded-lg">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+    <div id="modalBody" class="p-5 text-sm text-slate-700"></div>
+    <div id="modalFooter" class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2"></div>
+  </div>
+</div>
+
+<!-- LOGIN VIEW -->
+<div id="loginView" class="no-print min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900">
+  <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-blue-100">
+    <div class="nd-gradient p-6 text-center text-white relative">
+      <div class="w-20 h-20 mx-auto mb-3 rounded-full bg-white p-1.5 shadow-lg flex items-center justify-center">
+        <svg viewBox="0 0 100 100" class="w-full h-full" aria-label="Logo Trường THPT Nguyễn Du">
+          <circle cx="50" cy="50" r="46" fill="#003d82" stroke="#f97316" stroke-width="4"/>
+          <circle cx="50" cy="50" r="38" fill="none" stroke="#93c5fd" stroke-width="1.2" stroke-dasharray="3 2"/>
+          <path d="M26 62 L50 48 L74 62 L74 68 L50 55 L26 68 Z" fill="#ffffff"/>
+          <path d="M50 22 L54 34 L67 34 L56.5 41.5 L60.5 53.5 L50 46 L39.5 53.5 L43.5 41.5 L33 34 L46 34 Z" fill="#f97316"/>
+          <text x="50" y="81" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="800" font-family="Inter, sans-serif">ND 1976</text>
+        </svg>
+      </div>
+      <p class="text-xs uppercase tracking-widest text-blue-200 font-semibold">Sở GD&amp;ĐT Ninh Bình</p>
+      <h1 class="text-xl font-extrabold tracking-tight mt-0.5">TRƯỜNG THPT NGUYỄN DU</h1>
+      <div class="inline-block mt-2 px-3 py-1 rounded-full bg-orange-500/20 border border-orange-400/50 text-orange-200 text-xs font-semibold">
+        Hệ thống Theo dõi &amp; Đánh giá Thi đua
+      </div>
+    </div>
+    <div class="h-1.5 nd-accent-bar"></div>
+    <form id="loginForm" class="p-6 space-y-4">
+      <div>
+        <label for="loginEmail" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Email trường cấp</label>
+        <div class="relative">
+          <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+          <input id="loginEmail" type="email" required placeholder="vd: honghanh@c3nguyendu.edu.vn"
+            class="w-full pl-10 pr-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" />
+        </div>
+      </div>
+      <div>
+        <label for="loginPassword" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Mật khẩu</label>
+        <div class="relative">
+          <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+          <input id="loginPassword" type="password" required placeholder="Nhập mật khẩu"
+            class="w-full pl-10 pr-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" />
+        </div>
+        <p class="text-[11px] text-slate-500 mt-1">Mật khẩu mặc định lần đầu: <span class="font-mono font-semibold text-slate-700">Nguyendu1976@</span></p>
+      </div>
+      <div id="loginError" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl p-2.5 font-medium"></div>
+      <button type="submit" class="w-full py-2.5 px-4 rounded-xl nd-gradient text-white font-bold text-sm shadow-md hover:opacity-95 transition flex items-center justify-center gap-2">
+        <i data-lucide="log-in" class="w-4 h-4"></i> Đăng nhập hệ thống
+      </button>
+
+      <div class="pt-3 border-t border-slate-100">
+        <label for="quickLoginSelect" class="block text-[11px] font-semibold text-slate-500 mb-1">Chọn nhanh tài khoản (hỗ trợ kiểm thử):</label>
+        <select id="quickLoginSelect" class="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-2 bg-slate-50 text-slate-700">
+          <option value="">-- Chọn nhanh Admin / BGH / GVCN --</option>
+        </select>
+      </div>
+      <div id="loginCloudBanner" class="text-[11px] text-center rounded-lg px-3 py-1.5 bg-blue-50 text-blue-700 border border-blue-100">
+        Chế độ lưu trữ nội bộ trình duyệt (Có thể kết nối Google Sheets trong mục Quản trị)
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MAIN APP VIEW -->
+<div id="appView" class="no-print hidden min-h-screen flex flex-col">
+  <!-- TOP HEADER -->
+  <header class="nd-gradient text-white shadow-lg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-white p-0.5 shadow flex items-center justify-center shrink-0">
+          <svg viewBox="0 0 100 100" class="w-full h-full">
+            <circle cx="50" cy="50" r="46" fill="#003d82" stroke="#f97316" stroke-width="5"/>
+            <path d="M26 62 L50 48 L74 62 L74 68 L50 55 L26 68 Z" fill="#ffffff"/>
+            <path d="M50 22 L54 34 L67 34 L56.5 41.5 L60.5 53.5 L50 46 L39.5 53.5 L43.5 41.5 L33 34 L46 34 Z" fill="#f97316"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-extrabold text-sm sm:text-base tracking-tight leading-tight">THI ĐUA THPT NGUYỄN DU</h1>
+            <span id="hdrSchoolYear" class="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-full bg-orange-500 text-white font-bold">2026-2027</span>
+          </div>
+          <p id="hdrActiveWeekInfo" class="text-[11px] text-blue-100 leading-tight mt-0.5"></p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="text-right hidden sm:block">
+          <div id="hdrUserName" class="text-xs font-bold leading-tight"></div>
+          <div id="hdrUserRole" class="text-[11px] text-orange-200 leading-tight"></div>
+        </div>
+        <button id="btnChangePwd" title="Đổi mật khẩu" class="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition">
+          <i data-lucide="key-round" class="w-4 h-4"></i>
+        </button>
+        <button id="btnCloudQuickSync" title="Đồng bộ đám mây" class="hidden p-2 rounded-lg bg-emerald-500/80 hover:bg-emerald-500 text-white transition">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+        </button>
+        <button id="btnLogout" class="px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition flex items-center gap-1.5">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Đăng xuất</span>
+        </button>
+      </div>
+    </div>
+    <div class="h-1 nd-accent-bar"></div>
+  </header>
+
+  <!-- NAVIGATION TABS -->
+  <nav id="mainNav" class="bg-white border-b border-slate-200 sticky top-[64px] z-20 shadow-xs">
+    <div id="navTabsContainer" class="max-w-7xl mx-auto px-3 sm:px-5 py-2 flex items-center gap-1.5 overflow-x-auto scrollbar-thin"></div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <main id="mainContent" class="max-w-7xl w-full mx-auto px-3 sm:px-5 py-5 flex-1 space-y-5"></main>
+
+  <footer class="bg-white border-t border-slate-200 py-3 px-4 text-center text-xs text-slate-500">
+    Hệ thống Theo dõi &amp; Đánh giá Thi đua Học sinh — Trường THPT Nguyễn Du, tỉnh Ninh Bình · Quy chế năm học 2026-2027
+  </footer>
+</div>
+
+<!-- PRINTABLE REPORT AREA -->
+<div id="printArea" class="hidden p-6 text-black bg-white"></div>
+
+<script>
+/* ======================== GROUNDED SCHOOL DATA ======================== */
+const SCHOOL_NAME = 'TRƯỜNG THPT NGUYỄN DU';
+const PROVINCE_DEPT = 'SỞ GD&ĐT NINH BÌNH';
+const DEFAULT_PASSWORD = 'Nguyendu1976@';
+
+const CLASSES_INFO = [{"cls":"10A1","grade":10,"defaultPeriods":29,"gvcn":"Nguyễn Thị Thương","email":"thuongnt@c3nguyendu.edu.vn","phone":"0977550889","size":49},{"cls":"10A2","grade":10,"defaultPeriods":29,"gvcn":"Đỗ Thị Thanh","email":"thanhdt@c3nguyendu.edu.vn","phone":"0948865357","size":50},{"cls":"10A3","grade":10,"defaultPeriods":29,"gvcn":"Đoàn Thị Hương","email":"huongdt@c3nguyendu.edu.vn","phone":"0917251675","size":40},{"cls":"10A4","grade":10,"defaultPeriods":29,"gvcn":"Vũ Thị Hoa","email":"hoavt2010@c3nguyendu.edu.vn","phone":"0948868918","size":41},{"cls":"10A5","grade":10,"defaultPeriods":29,"gvcn":"Phan Thị Huế","email":"huept@c3nguyendu.edu.vn","phone":"0986093052","size":44},{"cls":"10A6","grade":10,"defaultPeriods":29,"gvcn":"Phùng Thị Thu Hiền","email":"hienpt@c3nguyendu.edu.vn","phone":"0948348114","size":45},{"cls":"10A7","grade":10,"defaultPeriods":29,"gvcn":"Cao Thị Nguyệt","email":"nguyetct@c3nguyendu.edu.vn","phone":"0387971498","size":45},{"cls":"10A8","grade":10,"defaultPeriods":29,"gvcn":"Nguyễn Thị Chầm","email":"chamnt@c3nguyendu.edu.vn","phone":"0979989715","size":45},{"cls":"10A9","grade":10,"defaultPeriods":29,"gvcn":"Đào Thị Huệ","email":"daohue@c3nguyendu.edu.vn","phone":"0862194983","size":38},{"cls":"11A1","grade":11,"defaultPeriods":29,"gvcn":"Lê Thị Lam","email":"lamlt@c3nguyendu.edu.vn","phone":"0973617981","size":40},{"cls":"11A2","grade":11,"defaultPeriods":29,"gvcn":"Đoàn Văn Đối","email":"doandoi@c3nguyendu.edu.vn","phone":"0983516608","size":36},{"cls":"11A3","grade":11,"defaultPeriods":29,"gvcn":"Trần Thị Tươi","email":"tuoitt@c3nguyendu.edu.vn","phone":"0375911818","size":40},{"cls":"11A4","grade":11,"defaultPeriods":29,"gvcn":"Trần Thị Diệu Linh","email":"linhttd@c3nguyendu.edu.vn","phone":"0943321150","size":40},{"cls":"11A5","grade":11,"defaultPeriods":29,"gvcn":"Nguyễn Thị Bích","email":"bichnt@c3nguyendu.edu.vn","phone":"0918155624","size":42},{"cls":"11A6","grade":11,"defaultPeriods":29,"gvcn":"Lê Thị Thi","email":"thilt@c3nguyendu.edu.vn","phone":"0369799094","size":40},{"cls":"11A7","grade":11,"defaultPeriods":29,"gvcn":"Phạm Thị Mai","email":"maipt@c3nguyendu.edu.vn","phone":"0363584338","size":38},{"cls":"11A8","grade":11,"defaultPeriods":29,"gvcn":"Mai Thị Thu Hằng","email":"hangmtt@c3nguyendu.edu.vn","phone":"0918632961","size":39},{"cls":"12A1","grade":12,"defaultPeriods":31,"gvcn":"Đoàn Hương Giang","email":"giangdh@c3nguyendu.edu.vn","phone":"0988565475","size":40},{"cls":"12A2","grade":12,"defaultPeriods":31,"gvcn":"Nguyễn Thị Thanh Ngọc","email":"ngocntt@c3nguyendu.edu.vn","phone":"0934696689","size":44},{"cls":"12A3","grade":12,"defaultPeriods":31,"gvcn":"Đào Thị Huyền","email":"huyendt@c3nguyendu.edu.vn","phone":"0387459279","size":40},{"cls":"12A4","grade":12,"defaultPeriods":31,"gvcn":"Hoàng Thị Ánh","email":"anh@c3nguyendu.edu.vn","phone":"0832112011","size":43},{"cls":"12A5","grade":12,"defaultPeriods":31,"gvcn":"Nguyễn Thị Hoan","email":"nguyenthihoan@c3nguyendu.edu.vn","phone":"0977955493","size":38},{"cls":"12A6","grade":12,"defaultPeriods":31,"gvcn":"Đặng Thị Linh","email":"linhdt@c3nguyendu.edu.vn","phone":"0846935389","size":39},{"cls":"12A7","grade":12,"defaultPeriods":31,"gvcn":"Phạm Thị Thùy Dương","email":"duongptt@c3nguyendu.edu.vn","phone":"0389216551","size":43},{"cls":"12A8","grade":12,"defaultPeriods":31,"gvcn":"Lê Thị Hoài","email":"hoailt@c3nguyendu.edu.vn","phone":"0914314363","size":44},{"cls":"12A9","grade":12,"defaultPeriods":31,"gvcn":"Mai Thị Lý","email":"lymt@c3nguyendu.edu.vn","phone":"0393982830","size":44}];
+const STUDENTS_BY_CLASS = {"10A1":["Bùi Khánh An","Đặng Hoàng Anh","Lê Đức Anh","Nguyễn Bảo Anh","Trần Phương Anh","Trần Gia Bảo","Bùi Quỳnh Chi","Trần Thị Tùng Chi","Vũ Trần Quế Chi","Trần Văn Chiến","Nguyễn Mạnh Cường","Nguyễn Thuý Diệu","Vũ Công Doanh","Lê Thùy Dương","Phạm Quốc Đạt","Vũ Tiến Đức","Tạ Thị Thu Hà","Đoàn Mạnh Hải","Lê Thu Hiền","Nguyễn Minh Hiền","Nguyễn Vũ Minh Hiếu","Trần Thị Khánh Hòa","Vũ Thị Bích Liên","Nguyễn Thị Phương Linh","Phạm Ngọc Linh","Lê Thị Cẩm Ly","Vũ Thị Thu Mai","Ngô Vũ Nghĩa","Trần Thu Ngọc","Nguyễn Duy Nhật","Nguyễn Song Nhi","Đoàn Thanh Phong","Vũ Đình Phước","Đỗ Thị Thanh Phương","Vũ Thị Như Quỳnh","Nguyễn Ngọc Bảo Sơn","Vũ Thanh Thái","Bùi Thị Phương Thảo","Cồ Thị Phương Thảo","Hoàng Phương Thảo","Đỗ Thị Hồng Thắm","Vũ Mạnh Thắng","Đỗ Thị Hồng Thuý","Đoàn Anh Thư","Đặng Thị Kiều Trinh","Đinh Nguyễn Thanh Trúc","Vũ Anh Tú","Đỗ Hải Yến","Vũ Thị Bảo Yến"],"10A2":["Đặng Phương Anh","Lý Lan Anh","Nguyễn Thị Vân Anh","Phạm Nguyễn Kim Anh","Trần Ngọc Anh","Vũ Đức Anh","Vũ Minh Anh","Vũ Thị Lan Anh","Đỗ Ngọc Ánh","Nguyễn Gia Bảo","Vũ Gia Bảo","Đào Thắng Cảnh","Hoàng Khánh Chi","Nguyễn Thị Phương Dung","Đỗ Ngân Giang","Phạm Minh Hải","Ngô Mạnh Hòa","Đỗ Gia Huy","Vũ Minh Khang","Lê Tuấn Khanh","Lưu Chí Khanh","Vũ Đức Khoa","Nguyễn Minh Khôi","Lê Khánh Linh","Vũ Thị Diệu Linh","Vũ Thùy Linh","Cao Hoàng Long","Trương Quang Long","Vũ Thành Long","Vũ Thế Long","Trần Quang Minh","Vũ Bảo Nam","Đỗ Kim Ngân","Lê Kim Ngân","Nguyễn Linh Ngọc","Nguyễn Thị Ánh Ngọc","Phạm Bảo Ngọc","Đoàn Bảo Nguyên","Lưu Thị Yến Nhi","Nguyễn Đức Phát","Phạm Đức Phúc","Đoàn Đức Quy","Đoàn Thị Diễm Quỳnh","Tạ Phương Bảo Thiên","Trần Đức Thiện","Ngô Văn Trọng","Nguyễn Danh Tùng","Ngô Thu Uyên","Đoàn Hải Yến","Nguyễn Hải Yến"],"10A3":["Cao Ngọc Anh","Phạm Thùy Anh","Đoàn Gia Bảo","Vũ Kim Chi","Đỗ Ngọc Diệp","Đào Huyền Diệu","Vũ Thị Bích Dịu","Đàm Thị Mỹ Dung","Vũ Thuỳ Dương","Đỗ Thị Hương Giang","Nguyễn Hương Giang","Trần Thị Hà","Trần Thị Thanh Hoa","Ngô Thị Bích Huệ","Vy Thị Thu Huyền","Vũ Hoàng Linh","Nguyễn Khánh Ly","Đàm Duy Minh","Vũ Quang Minh","Vũ Hoài Nam","Nguyễn Thị Kim Ngân","Đoàn Bảo Nghiêm","Đỗ Thị Yến Nhi","Trần Thị Phương Nhi","Bùi Vũ Gia Như","Đoàn Thị Kiều Oanh","Nguyễn Minh Phát","Vũ Minh Phú","Vũ Thị Mai Phương","Vũ Hoàng Quân","Vũ Thị Như Quỳnh","Phạm Thanh Thảo","Vũ Minh Tiến","Đoàn Thị Trang","Phạm Ngọc Bảo Trang","Đỗ Thị Bảo Trân","Lê Anh Tú","Vũ Thị Ánh Tuyết","Vũ Thị Tường Vy","Vũ Thị Hải Yến"],"10A4":["Đặng Thị Lan Anh","Lã Thị Lan Anh","Tạ Tuấn Anh","Trần Thị Ngọc Anh","Trần Tuấn Anh","Cao Ngọc Ánh","Vũ Thị Nguyệt Ánh","Vũ Gia Bảo","Vũ Mai Chi","Vũ Yến Chi","Nguyễn Ngọc Diệp","Nguyễn Ngọc Diệp","Đặng Thị Diệu","Đoàn Lê Hoàng Dũng","Vũ Mạnh Dũng","Đoàn Ánh Dương","Ngô Khánh Dương","Đoàn Thanh Hoa","Nguyễn Thị Hồng","Dương Khánh Linh","Đoàn Thắng Lợi","Nguyễn Phương Mai","Nguyễn Vũ Bảo Nam","Vũ Thị Hồng Ngát","Cồ Bích Ngọc","Đỗ Trung Nguyên","Đoàn Nguyễn Linh Nhi","Vũ Ngọc Diễm Nhi","Vũ Thị Khánh Nhi","Nguyễn Phương Nhung","Hoàng Quỳnh Như","Phạm Quỳnh Như","Nguyễn Đức Phúc","Bùi Minh Quân","Đỗ Anh Tài","Đào Thu Thuỷ","Vũ Thị Minh Thư","Nguyễn Thị Huyền Trang","Nguyễn Phạm Anh Tuấn","Nguyễn Hà Vy","Phạm Thị Thảo Vy"],"10A5":["Đào Đại An","Bùi Đức Anh","Bùi Phương Anh","Nguyễn Thị Phương Anh","Vũ Đức Anh","Vũ Tuấn Anh","Lê Bảo Chi","Phạm Khánh Chi","Phạm Mạnh Cường","Trần Thùy Diệu","Vũ Thị Phương Diệu","Nguyễn Thị Dung","Vũ Đình Dương","Bùi Trung Đức","Đặng Hoàng Gia","Nguyễn Ngọc Trường Giang","Trịnh Vũ Minh Huyền","Vũ Duy Khánh","Lưu Gia Kiệt","Vũ Hoàng Kim","Bùi Thị Mai Linh","Nguyễn Minh Long","Vũ Huyền Khánh Ly","Mai Đức Mạnh","Vũ Gia Minh","Nguyễn Phương Nga","Vũ Thảo Nhi","Vũ Hoàng Phát","Phạm Nam Phong","Phan Hoàng Phúc","Vũ Minh Quyết","Nguyễn Xuân Sang","Trần Thị Thiên Thanh","Vũ Chiến Thắng","Bùi Anh Thư","Vũ Thị Anh Thư","Nguyễn Đức Tiến","Vũ Quang Tiến","Nguyễn Thị Huyền Trang","Trần Thị Trang","Nguyễn Minh Tuấn","Nguyễn Ngọc Thanh Tùng","Lê Thị Ngọc Tuyến","Phạm Long Vũ"],"10A6":["Trần Tiến Anh","Vũ Ngọc Quỳnh Anh","Vũ Quốc Cường","Phạm Bùi Anh Dũng","Nguyễn Đinh Mạnh Duy","Dương Thị Kim Duyên","Vũ Tiến Đạt","Nguyễn Thị Hằng","Tạ Thị Thu Hằng","Vũ Phạm Minh Hằng","Đoàn Thanh Hậu","Đỗ Viết Hiểu","Trần Trung Hiếu","Đoàn Thu Hoài","Trần Phi Hùng","Vũ Ngọc Khang","Vũ Minh Khánh","Vũ Gia Kiệt","Vũ Chí Long","Vũ Việt Long","Cao Thị Phương Mai","Vũ Hoàng Gia Minh","Vũ Thị Tuyết Nhi","Đỗ Việt Phong","Phạm Hải Phong","Phạm Hoàng Phong","Trần Nguyễn Tuấn Phong","Hà Trọng Phú","Ngô Thiên Phú","Phạm Ngọc Phú","Trương Công Phúc","Đỗ Hồng Quân","Vũ Văn Quân","Trần Anh Quốc","Vũ Tấn Sang","Vũ Hồng Thảo","Vũ Thủy Tiên","Vũ Văn Võ Toàn","Ngô Thùy Trang","Vũ Minh Trang","Vũ Thị Tô Trang","Nguyễn Anh Tuấn","Phạm Ngọc Tuyên","Phạm Phúc Tuấn Vũ","Đỗ Bảo Yến"],"10A7":["Lê Hoàng Anh","Ngô Ngọc Anh","Nguyễn Trần Quỳnh Anh","Trần Thị Phương Anh","Vũ Phương Anh","Vũ Thị Phương Anh","Vũ Thị Phương Anh","Vũ Thị Ánh","Đoàn Quốc Bảo","Ngô Gia Bảo","Cồ Quỳnh Chi","Nguyễn Tiến Dũng","Vũ Trọng Đại","Vũ Ngọc Đoan","Phạm Trường Giang","Hoàng Ngọc Hoá","Bùi Huy Hoàng","Phan Minh Huy","Vũ Khánh Hưng","Nguyễn Mai Hương","Bùi Xuân Hướng","Vũ Phạm Tuấn Khang","Chu Gia Khánh","Đặng Trần Khánh","Hoàng Gia Khánh","Trần Phương Linh","Phạm Hoàng Long","Nguyễn Hoàng Diệu Mai","Vũ Quang Minh","Vũ Tuấn Minh","Vũ Tuấn Minh","Vũ Minh Nhật","Vũ Trần Long Nhật","Nguyễn Vũ Phong","Vũ Thị Như Quỳnh","Nguyễn Hồng Sơn","Mai Mạnh Tài","Phạm Phương Thảo","Vũ Anh Thư","Cao Thị Trang","Đàm Vũ Minh Tuấn","Trần Công Tuấn","Đặng Thanh Tùng","Vũ Ánh Tuyết","Nguyễn Yến Vy"],"10A8":["Dương Hoàng Anh","Đỗ Việt Anh","Vũ Hồng Anh","Đoàn Minh Ánh","Phạm Ngọc Ánh","Vũ Xuân Bắc","Nguyễn Minh Châu","Phạm Mỹ Duyên","Vũ Cảnh Dương","Vũ Tiến Đạt","Đào Thanh Đức","Nguyễn Minh Đức","Bùi Hương Giang","Nguyễn Thu Giang","Đoàn Minh Hiếu","Nguyễn Thế Hoàng","Phạm Gia Huy","Vũ Nguyễn Gia Huy","Vũ Gia Hưng","Vũ Duy Hữu","Vũ Tuấn Khanh","Nguyễn Gia Khánh","Vũ Quốc Khánh","Đoàn Minh Khoa","Phạm Thị Lan","Trần Thị Diệu Linh","Nguyễn Lê Hoàng Minh","Vũ Kiều Nga","Ngô Bảo Nguyên","Phan Khánh Nhật","Vũ Phạm Nam Phan","Đinh Toàn Phát","Vũ Hoàng Phong","Lê Quang Phúc","Lê Hà Phương","Đặng Trung Sơn","Vũ Mai Thanh","Cao Anh Thư","Tạ Bảo Thy","Bùi Tân Tiến","Đoàn Thái Toàn","Vũ Trường Toàn","Vũ Ngọc Huyền Trang","Nguyễn Minh Tuấn","Đặng Minh Vũ"],"10A9":["Đào Ngọc Anh","Lương Diệu Anh","Nguyễn Hà Anh","Vũ Phạm Quỳnh Anh","Đoàn Gia Bảo","Lê Gia Bảo","Phạm Thùy Dung","Vũ Thành Đạt","Nguyễn Thị Quỳnh Giang","Vũ Hương Giang","Lê Thị Ngọc Hân","Phạm Thị Ngọc Hân","Vũ Thị Mai Hương","Phạm Tuấn Khiêm","Bùi Văn Khởi","Phạm Thị Diệu Linh","Tạ Khánh Linh","Vũ Thị Diệu Linh","Vũ Thị Thuỳ Linh","Đoàn Thị Cẩm Ly","Lê Thị Thảo My","Vũ Thành Nam","Vũ Thị Bảo Ngọc","Đoàn Phạm Yến Nhi","Vũ Vân Nhi","Vũ Thị Hồng Phượng","Lưu Hồng Quyên","Phạm Thị Quỳnh","Nguyễn Thị Hồng Sim","Nguyễn Thị Phương Thảo","Phạm Anh Thư","Vũ Anh Thư","Vũ Đặng Kiều Trinh","Phạm Nguyễn Thanh Tùng","Phạm Thị Ánh Tuyết","Chung Thị Mỹ Vân","Phạm Thanh Vân","Vũ Thành Vương"],"11A1":["Lê Nhật Anh","Vũ Thị Mai Anh","Hoàng Công Danh","Vũ Thị Ngọc Diệp","Vũ Đức Du","Phạm Tiến Dũng","Vũ Tiến Dũng","Vũ Công Duy","Vũ Mạnh Duy","Vũ Ngọc Dương","Phạm Thành Đạt","Vũ Minh Đăng","Nguyễn Thị An Giang","Nguyễn Thu Hà","Trần Thị Hiền","Vũ Thu Hiền","Đỗ Trung Hiếu","Bùi Ngọc Hòa","Trần Thị Thúy Huyền","Vũ Đức Khánh","Phạm Tuấn Kiệt","Phạm Thị Mai Liên","Đoàn Quang Minh","Vũ Quang Minh","Vũ Quốc Nam","Đỗ Thị Quỳnh Nga","Hoàng Long Nhật","Trần Quỳnh Như","Lê Thành Phát","Vũ Đức Phát","Nguyễn Phương Thảo","Vũ Đức Thiện","Phạm Minh Thuận","Vũ Thanh Thúy","Trịnh Thị Anh Thư","Nguyễn Văn Tiến","Nguyễn Thị Huyền Trang","Nguyễn Công Vinh","Phạm Minh Vũ","Trần Thị Tường Vy"],"11A2":["Nguyễn Duy An","Đỗ Hoàng Anh","Nguyễn Hải Ánh","Bùi Gia Bảo","Nguyễn Thế Gia Bảo","Phạm Gia Bảo","Vũ Đình Bích","Nguyễn Quỳnh Chi","Ngô Ánh Dương","Nguyễn Trung Đức","Đỗ Thị Thu Hà","Hoàng Đức Hải","Nguyễn Thúy Hiền","Khương Tùng Lâm","Phạm Phương Linh","Đoàn Tuyết Mai","Đinh Tuấn Phong","Phan Minh Quân","Phạm Hoàng Quý","Lê Ngọc Quyên","Lê Minh Sang","Trần Hoài Phương Tâm","Nguyễn Đức Thành","Đặng Phước Thịnh","Nguyễn Minh Thu","Tạ Thị Minh Thư","Nguyễn Hoài Thương","Đoàn Minh Tiến","Vũ Duy Tiến","Vũ Nhật Tiến","Phạm Minh Tiệp","Ngô Thị Thu Trang","Vũ Thị Minh Trang","Trần Tiến Trọng","Vũ Đức Trọng","Phạm Anh Tú"],"11A3":["Phạm Trường An","Đoàn Thị Lan Anh","Đoàn Thị Phương Anh","Nguyễn Phương Anh","Phạm Quỳnh Anh","Trần Châm Anh","Vũ Bảo Châm","Vũ Ánh Duyên","Đỗ Thùy Dương","Hoàng Thái Dương","Vũ Linh Đan","Lương Hải Đăng","Vũ Thị Thu Giang","Nguyễn Thị Mỹ Hạnh","Dương Mai Hương","Đào Thị Thu Hương","Đỗ Quỳnh Hương","Mai Khánh Linh","Vũ Hà Linh","Đào Đức Long","Nguyễn Xuân Lượng","Phạm Khánh Ly","Vũ Cẩm Ly","Bùi Huyền Minh","Nguyễn Nhật Minh","Phạm Gia Minh","Trần Phương Minh","Trần Thị Khánh Ngọc","Vũ Yến Nhi","Đặng Thị Mai Phượng","Bùi Anh Quân","Trần Thúy Quỳnh","Vũ Thanh Tâm","Vũ Thị Thu","Trần Phương Thùy","Phạm Thị Anh Thư","Đoàn Thị Trang","Đỗ Phạm Thảo Trang","Lê Thị Thùy Trang","Vũ Minh Trang"],"11A4":["Vũ Gia An","Hoàng Tú Anh","Nguyễn Thị Vân Anh","Phạm Đoàn Quỳnh Anh","Trần Bảo Anh","Vũ Bảo Anh","Đỗ Ngọc Ánh","Cồ Hữu Gia Bảo","Vũ Thị Diệu Châu","Phạm Xuân Diệu","Phạm Hải Dương","Đàm Duy Hải","Trần Văn Huy","Đỗ Thu Hương","Vũ Tuấn Khanh","Đỗ Thị Diệu Linh","Phạm Duy Long","Nguyễn Thị Khánh Ly","Lê Thị Trà My","Vũ Lương Thảo My","Nguyễn Minh Nghĩa","Vũ Tuấn Nhật","Đỗ Uyên Nhi","Trần Yến Nhi","Vũ Hoàng Phi","Phạm Minh Phú","Vũ Đức Thành","Đào Anh Thư","Phạm Duy Toản","Lã Thị Thùy Trang","Nguyễn Thu Trang","Lê Trịnh Phương Trinh","Trương Anh Tú","Vũ Tuấn Tú","Phạm Anh Tuấn","Vũ Duy Tùng","Bùi Anh Tuyền","Nguyễn Thị Tường Vy","Phạm Hà Vy","Vũ Tường Vy"],"11A5":["Phạm Sơn Anh","Vũ Hải Anh","Nguyễn Thị Ngọc Ánh","Đỗ Thế Bảo","Nguyễn Thị Kim Chi","Phạm Thị Huyền Chuyên","Vũ Tiến Dũng","Trần Thảo Duyên","Vũ Thị Ánh Duyên","Vũ Tấn Đạt","Nguyễn Tiến Điệp","Đinh Thị Hương Giang","Vũ Đức Giang","Đỗ Phạm Khánh Hà","Lê Văn Hậu","Vũ Ngọc Gia Huấn","Vũ Quốc Huy","Trần Ngọc Huỳnh","Vũ Thu Hương","Ngô Đức Lân","Cồ Văn Minh","Vũ Thành Nam","Chu Thị Bảo Ngọc","Nguyễn Minh Ngọc","Vũ Thị Kim Oanh","Phạm Thị Thu Phương","Vũ Thị Thanh Tâm","Nguyễn Phương Thanh","Tạ Minh Thao","Nguyễn Phương Thảo","Đoàn Thị Thu Thủy","Trần Minh Thức","Nguyễn Anh Toàn","Phạm Mai Trang","Vũ Thanh Trúc","Trần Quốc Trưởng","Phùng Khắc Tuệ","Nguyễn Văn Tuyên","Trần Quốc Tường","Nguyễn Hà Vy","Nguyễn Nhã Uyên","Trần Thị Hải Yến"],"11A6":["Đỗ Đình Tuấn Anh","Đỗ Tuấn Anh","Phạm Thị Bảo Anh","Trần Hoàng Minh Anh","Vũ Quang Anh","Đinh Gia Bảo","Vũ Cao Cường","Đỗ Hoàng Duy","Vũ Tiến Đạt","Trần Minh Đức","Phạm Đức Giang","Trần Thị Thu Hà","Đào Mạnh Hải","Nguyễn Bảo Hân","Đỗ Quốc Hiệp","Vũ Huy Huấn","Phạm Quang Huy","Đặng Diệu Huyền","Phạm Thị Khánh Huyền","Phạm Quốc Khánh","Vũ Quang Kỳ","Phạm Quỳnh Lan","Lê Quang Lâm","Phạm Hoài Linh","Vũ Đức Lượng","Nguyễn Gia Minh","Đỗ Trà My","Trần Thị Trà My","Phạm Long Nhật","Vũ Long Nhật","Nguyễn Thị Quỳnh Như","Nguyễn Minh Hoàng Phúc","Đoàn Thu Phương","Trần Nhật Quang","Lê Minh Quân","Vũ Anh Quân","Nguyễn Thị Mỹ Tâm","Nguyễn Minh Trưởng","Vũ Mạnh Trưởng","Phạm Quốc Việt"],"11A7":["Phạm Thị Lan Anh","Tạ Thị Vân Anh","Vũ Thị Nhật Châm","Đoàn Thành Công","Vũ Bảo Cương","Nguyễn Trường Duy","Trần Văn Duy","Vũ Đình Duy","Vũ Nhật Duy","Vũ Thị Thu Hiền","Vũ Minh Hiến","Nguyễn Huy Hoàng","Đinh Tuấn Khanh","Nguyễn Đình Duy Khánh","Bùi Tú Linh","Nguyễn Thị Thùy Linh","Phạm Thị Ngọc Linh","Phạm Tuấn Long","Trần Tiến Lộc","Đặng Khánh Ly","Trần Thị Kiều Ly","Trần Thị Xuân Mai","Vũ Đức Minh","Vũ Đức Nghĩa","Trần Bảo Ngọc","Vũ Thị Ánh Ngọc","Nguyễn Hoàng Vũ Nguyên","Bùi Thị Yến Nhi","Đinh Nhật Phong","Đoàn Văn Phúc","Ngô Đức Phúc","Hoàng Mai Phương","Nguyễn Thị Anh Thơ","Phạm Thị Bích Thùy","Đỗ Thùy Trang","Hoàng Thu Trang","Nguyễn Hoàng Tùng","Nguyễn Tường Vy"],"11A8":["Lê Phương Anh","Ngô Phạm Thái Anh","Vũ Hà Anh","Vũ Việt Anh","Trần Thị Nguyệt Ánh","Bùi Gia Bảo","Vũ Thị Thanh Chúc","Vũ Mạnh Dũng","Đỗ Đình Đại","Vũ Tuấn Điệp","Vũ Tiến Định","Hoàng Minh Hiếu","Nguyễn Trung Hiếu","Nguyễn Quốc Huy","Nguyễn Trần Gia Huy","Nguyễn Quang Khải","Phạm Duy Khánh","Lưu Ngọc Linh","Tống Phương Loan","Nguyễn Duy Mạnh","Hà Thị Kim Ngân","Lê Quang Nghĩa","Phạm Chính Nghĩa","Vũ Thành Nghiêm","Cồ Đức Ngọc","Vũ Lê Nguyên","Đào Yến Nhi","Nguyễn Yến Nhi","Vũ Hoàng Quân","Đoàn Diễm Quyên","Đỗ Duy Thái","Nguyễn Phương Thảo","Nguyễn Trường Thọ","Phạm Đức Thọ","Hoàng Khánh Toàn","Phạm Cẩm Tú","Đỗ Văn Tuấn","Vũ Thị Bảo Yến","Vũ Thị Hải Yến"],"12A1":["Trần Việt Anh","Hoàng Phương Ánh","Nguyễn Thị Ngọc Ánh","Vũ Ngọc Ánh","Nguyễn Ngọc Châu","Phạm Văn Cường","Trần Thị Ánh Duyên","Lưu Tiến Đạt","Tạ Thu Hà","Ngô Trần Hồng Hạnh","Vũ Thị Minh Hiền","Giang Văn Hiếu","Vũ Thị Quỳnh Hoa","Trần Huy Hoàng","Bùi Ngọc Huyền","Vũ Khánh Huyền","Nguyễn Tuấn Khang","Vũ Quý Kỳ","Lê Thị Thùy Linh","Nguyễn Khánh Linh","Ngô Đức Long","Vũ Xuân Lộc","Đỗ Cẩm Ly","Nguyễn Phạm Khánh Ly","Trịnh Thị Khánh Ly","Vũ Khánh Ly","Đỗ Duy Mạnh","Vũ Khánh Minh","Đoàn Duy Nam","Hoàng Xuân Nam","Vũ Minh Nguyệt","Lê Trang Nhung","Trần Trọng Nội","Cao Thế Phong","Nguyễn Bảo Phương","Đỗ Như Quỳnh","Tạ Như Quỳnh","Nguyễn Hồng Thêu","Ngô Thị Thanh Trúc","Trần Thành Trung"],"12A2":["Chu Hải Anh","Nguyễn Thị Phương Anh","Trần Thị Hoàng Anh","Vũ Thị Lan Anh","Trần Đức Chỉnh","Phạm Tiến Đạt","Vũ Thành Đạt","Vũ Hải Đăng","Bùi Minh Đức","Vũ Văn Hải","Trần Văn Hân","Vũ Ngọc Hiểu","Võ Thị Hoài","Nguyễn Văn Hữu","Vũ Trung Kiên","Nguyễn Tấn Kiệt","Bùi Đức Lai","Nguyễn Khánh Linh","Nguyễn Hoàng Long","Phạm Tiến Lộc","Phạm Văn Luyện","Hoàng Thiên Lý","Vũ Hoàng Nam","Vũ Tuyết Nhung","Vũ Đức Đại Phát","Bùi Bảo Phúc","Bùi Việt Quang","Nguyễn Cao Quý","Vũ Đình Quý","Vũ Trọng Tấn","Vũ Tiến Thành","Trần Thị Thơm","Vũ Thu Thuỷ","Trần Quang Tiến","Phạm Đức Toàn","Đỗ Thị Quỳnh Trang","Vũ Minh Trang","Vũ Trần Bảo Trân","Vũ Khắc Triển","Bùi Quang Trường","Vũ Thị Ánh Tuyết","Đỗ Anh Vũ","Đặng Hải Yến","Lê Hải Yến"],"12A3":["Đỗ Kiều Anh","Nguyễn Nhật Anh","Phạm Vũ Mai Anh","Vũ Hải Anh","Ngô Ngọc Ánh","Nguyễn Hồng Ánh","Nguyễn Thị Kim Chi","Vũ Minh Chi","Phạm Thị Ngọc Điệp","Vũ Đức Giang","Lưu Ngân Hà","Vũ Huy Hiệu","Vũ Thanh Huyền","Nguyễn Phương Ngọc Linh","Phạm Thị Tuyết Loan","Chu Bảo Long","Phạm Thành Lộc","Lê Xuân Mai","Vũ Thị Mai","Trần Bảo Nam","Bùi Thị Kim Ngân","Đoàn Trọng Nguyên","Nguyễn Quý Nhân","Vũ Thị Yến Nhi","Trần Thị Thu Phương","Đoàn Thị Quỳnh","Vũ Thị Thúy Quỳnh","Nguyễn Thị Thanh Tâm","Lê Ngọc Thanh","Đoàn Phương Thảo","Vũ Thị Phương Thảo","Vũ Thị Thanh Thảo","Vũ Thị Thu Thủy","Bùi Thùy Trang","Phạm Thị Huyền Trang","Phạm Thiên Trang","Vũ Xuân Trường","Vũ Mạnh Tuấn","Lã Thị Phương Vy","Vũ Trường Xuân"],"12A4":["Phạm Thảo An","Ngô Duy Anh","Vũ Ngọc Anh","Vũ Phương Anh","Vũ Thị Phương Anh","Vũ Thị Phương Anh","Vũ Thị Ngọc Ánh","Vũ Văn Cao","Vũ Thị Mai Chi","Hoàng Thu Cúc","Đoàn Mỹ Duyên","Phạm Phương Đông","Phạm Minh Đức","Phạm Anh Hào","Đàm Thị Thu Hằng","Đào Thị Thuý Hằng","Phạm Thị Hằng","Vũ Huy Hùng","Phạm Gia Huy","Vũ Tuấn Khanh","Vũ Duy Khánh","Nguyễn Mai Linh","Vũ Bảo Linh","Vũ Thị Thùy Linh","Lê Thành Nam","Nguyễn Hoàng Nam","Trần Thị Ánh Ngọc","Cao Đức Phát","Nguyễn Tấn Phát","Vũ Thị Phương","Trịnh Công Quý","Nguyễn Đức Tâm","Nguyễn Thị Thảo","Vũ Thanh Thảo","Đoàn Thị Thu Thủy","Trần Thị Anh Thư","Vũ Anh Thư","Phạm Thuỷ Tiên","Phan Thu Trang","Lê Hữu Trắc","Nguyễn Thị Phương Trinh","Nguyễn Thế Truyền","Phạm Nguyễn Hải Yến"],"12A5":["Phạm Kiều Anh","Vũ Diệu Anh","Vũ Việt Anh","Vũ Gia Bảo","Phạm Thị Kim Chi","Vũ Quỳnh Chi","Phan Thành Danh","Nguyễn Hồng Diệp","Nguyễn Tiến Đạt","Phạm Minh Đức","Đoàn Ngọc Hà","Vũ Thị Bích Hảo","Dương Thị Thanh Hiền","Phạm Thị Khánh Huyền","Trần Thị Huyền","Nguyễn Thị Lan Hương","Vũ Hoàng Bảo Khanh","Bùi Ngọc Linh","Nguyễn Thị Khánh Linh","Vũ Tiến Long","Trần Thị Khánh Ly","Vũ Thị Ngọc Mai","Trần Đức Mạnh","Dương Bình Minh","Đoàn Thị Trà My","Vũ Hà My","Trần Bích Ngọc","Vũ Bích Ngọc","Cồ Thị Ngọc Nhi","Cao Thanh Sang","Phạm Thị Anh Thư","Nguyễn Xuân Tới","Đỗ Thùy Trang","Nguyễn Hoàng Bảo Trân","Vũ Thị Phương Trinh","Vũ Ngọc Tường Vi","Vũ Thị Hoàng Vi","Vũ Yến Vy"],"12A6":["Nguyễn Thị Vân Anh","Vũ Thị Mai Anh","Vũ Thị Vân Anh","Vũ Gia Bảo","Nguyễn Hà Chi","Phạm Thành Công","Phạm Huyền Diệu","Vũ Khánh Duy","Nguyễn Mỹ Duyên","Phạm Đức Đạt","Lương Thị Thu Hà","Nguyễn Thị Thu Hằng","Phạm Thu Hằng","Vũ Hoàng Hiệp","Vũ Mạnh Hiểu","Lê Thị Hoa","Nguyễn Minh Hoàn","Phạm Huy Hoàng","Phan Vĩnh Hưng","Đoàn Trung Khánh","Nguyễn Hoàng Gia Khánh","Vũ Hà Linh","Vũ Duy Mạnh","Vũ Thị Làn Mây","Nguyễn Phương Nam","Ngô Thị Bích Ngọc","Đỗ Thiện Nhân","Vũ Yến Nhi","Đỗ Đức Phát","Lê Gia Phúc","Đỗ Hà Phương","Trần Minh Quân","Phạm Thị Sang","Trần Thị Thêu","Phạm Thị Minh Thu","Tống Xuân Tú","Phạm Phương Uyên","Vũ Thị Yên","Vũ Thị Hải Yến"],"12A7":["Ngô Hải Anh","Đoàn Quang Bảo","Hoàng Văn Chinh","Phạm Quang Chung","Hoàng Đức Công","Nguyễn Thành Đạt","Vũ Nguyên Đức","Vũ Đức Hải","Nguyễn Thị Thu Hảo","Trần Minh Hiếu","Trần Quang Hiệu","Phạm Việt Hoàng","Hoàng Gia Huy","Vũ Châu Huy","Trần Song Huyền","Trần Văn Hưng","Trần Duy Khánh","Phạm Hoàng Lâm","Nguyễn Hoàng Anh Lân","Vũ Xuân Linh","Vũ Thành Long","Đặng Tiến Lộc","Phạm Ngọc Luân","Nguyễn Thị Xuân Mai","Trần Đức Mạnh","Vũ Hoàng Nam","Vũ Ánh Nguyệt","Vũ Thị Ánh Nguyệt","Nguyễn Tiến Nhật","Vũ Thị Phương","Đoàn Thị Minh Quyên","La Anh Sơn","Đỗ Minh Thành","Nguyễn Lê Phương Thảo","Phạm Đức Thiện","Đỗ Minh Thoan","Bùi Anh Thư","Nguyễn Anh Thư","Mai Tiến Trọng","Đặng Minh Tuấn","Lê Mạnh Tuấn","Đinh Minh Vũ","Phạm Thị Hoàng Yến"],"12A8":["Hoàng Minh Anh","Nguyễn Vân Anh","Trần Tất Hoàng Anh","Nguyễn Thị Ngọc Ánh","Lê Gia Bảo","Lê Thái Bảo","Đỗ Mạnh Chiến","Đỗ Đức Công","Vũ Ngọc Duy","Trương Thị Duyên","Nguyễn Trọng Đạt","Vũ Tiến Định","Lê Anh Hợp","Nguyễn Tuấn Hưng","Vũ Quyết Khánh","Vũ Đăng Khoa","Nguyễn Hoàng Kiên","Hoàng Gia Lâm","Đỗ Phương Linh","Đỗ Thị Thùy Linh","Vũ Thùy Linh","Nguyễn Văn Mạnh","Nguyễn Khánh Ngọc","Phạm Đỗ Minh Nguyên","Bùi Đức Nhật","Trần Xuân Nhật","Phạm Thị Yến Nhi","Vũ Minh Phúc","Ngô Thị Mai Phương","Nguyễn Bảo Quốc","Nguyễn Diễm Quỳnh","Đoàn Ngọc Thạch","Mai Thị Thanh Thảo","Nguyễn Ngọc Thiện","Nguyễn Thành Thiện","Vũ Anh Thư","Lý Hùng Tiến","Nguyễn Quang Toàn","Đoàn Thị Quỳnh Trang","Bùi Anh Tuấn","Lê Thanh Tùng","Nguyễn Minh Vũ","Đào Yến Vy","Vũ Yến Vy"],"12A9":["Phạm Thiên An","Phạm Hoàng Anh","Phạm Hoàng Bách","Vũ Xuân Bách","Vũ Ngọc Minh Châu","Nguyễn Cao Cường","Vũ Thành Danh","Đỗ Thị Ngọc Diệp","Vũ Ngọc Diệp","Đinh Quang Đại","Lương Thành Đạt","Nguyễn Trần Tiến Đạt","Vũ Lê Việt Hà","Cồ Thị Bích Hằng","Nguyễn Nghĩa Hiệp","Vũ Trung Hiếu","Vũ Văn Hóa","Nguyễn Việt Hoàn","Nguyễn Quang Huy","Nguyễn Thị Quỳnh Hương","Phạm Bảo Khanh","Lê Thị Huyền Khánh","Hoàng Phương Linh","Vũ Trịnh Bảo Linh","Nguyễn Quang Long","Nguyễn Thành Long","Nguyễn Tuấn Minh","Nguyễn Trà My","Vũ Khánh Nam","Nguyễn Trung Nguyên","Nguyễn Duy Nhật","Nguyễn Thị Phương Nhung","Nguyễn Ngọc Quý","Vũ Thái Sơn","Đỗ Trọng Tấn","Nguyễn Gia Thành","Nguyễn Minh Thành","Nguyễn Thị Thu Thủy","Vũ Thị Thanh Thủy","Bùi Anh Thư","Đới Thành Trung","Nguyễn Vũ Tuấn","Vũ Thị Minh Uyên","Vũ Thị Khánh Vân"]};
+const WEEK15_REAL_ACADEMICS = {"10A1":{"tot":29,"kha":0,"tb":0,"yeu":0,"totalPeriods":29,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"10A2":{"tot":0,"kha":0,"tb":0,"yeu":0,"totalPeriods":29,"noBook":true,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"10A3":{"tot":29,"kha":0,"tb":0,"yeu":0,"totalPeriods":29,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"10A4":{"tot":29,"kha":0,"tb":0,"yeu":0,"totalPeriods":29,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"10A5":{"tot":28,"kha":1,"tb":0,"yeu":0,"totalPeriods":29,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"10A6":{"tot":26,"kha":2,"tb":1,"yeu":0,"totalPeriods":29,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"10A7":{"tot":27,"kha":2,"tb":0,"yeu":0,"totalPeriods":29,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"10A8":{"tot":28,"kha":1,"tb":0,"yeu":0,"totalPeriods":29,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"10A9":{"tot":28,"kha":1,"tb":0,"yeu":0,"totalPeriods":29,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"11A1":{"tot":29,"kha":0,"tb":0,"yeu":0,"totalPeriods":29,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"11A2":{"tot":29,"kha":0,"tb":0,"yeu":0,"totalPeriods":29,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"11A3":{"tot":0,"kha":0,"tb":0,"yeu":0,"totalPeriods":29,"noBook":true,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"11A4":{"tot":28,"kha":1,"tb":0,"yeu":0,"totalPeriods":29,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"11A5":{"tot":29,"kha":0,"tb":0,"yeu":0,"totalPeriods":29,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"11A6":{"tot":27,"kha":2,"tb":0,"yeu":0,"totalPeriods":29,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"11A7":{"tot":28,"kha":0,"tb":0,"yeu":1,"totalPeriods":29,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"11A8":{"tot":29,"kha":0,"tb":0,"yeu":0,"totalPeriods":29,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"12A1":{"tot":0,"kha":0,"tb":0,"yeu":0,"totalPeriods":31,"noBook":true,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"12A2":{"tot":30,"kha":1,"tb":0,"yeu":0,"totalPeriods":31,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"12A3":{"tot":0,"kha":0,"tb":0,"yeu":0,"totalPeriods":31,"noBook":true,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"12A4":{"tot":0,"kha":0,"tb":0,"yeu":0,"totalPeriods":31,"noBook":true,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"12A5":{"tot":30,"kha":0,"tb":1,"yeu":0,"totalPeriods":31,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"12A6":{"tot":28,"kha":2,"tb":1,"yeu":0,"totalPeriods":31,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"12A7":{"tot":30,"kha":0,"tb":1,"yeu":0,"totalPeriods":31,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"12A8":{"tot":31,"kha":0,"tb":0,"yeu":0,"totalPeriods":31,"noBook":false,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"},"12A9":{"tot":0,"kha":0,"tb":0,"yeu":0,"totalPeriods":31,"noBook":true,"updatedBy":"Lê Thị Thi (Nhập từ dữ liệu Tuần 15)","updatedAt":"2026-12-19T11:30:00"}};
+
+const ADMIN_ACCOUNT = {
+  email: 'honghanh@c3nguyendu.edu.vn',
+  name: 'Nguyễn Thị Hồng Hạnh',
+  role: 'ADMIN',
+  title: 'Quản trị viên (Bí thư Đoàn trường)',
+  cls: null
+};
+
+const BGH_ACCOUNTS = [
+  { email: 'hieutruong@c3nguyendu.edu.vn', name: 'Nguyễn Thanh Tùng', role: 'BGH', title: 'Hiệu trưởng', cls: null },
+  { email: 'buitrongnd@c3nguyendu.edu.vn', name: 'Bùi Văn Trọng', role: 'BGH', title: 'Phó Hiệu trưởng', cls: null },
+  { email: 'biendv@c3nguyendu.edu.vn', name: 'Đỗ Văn Biền', role: 'BGH', title: 'Phó Hiệu trưởng', cls: null }
+];
+
+const ALL_ACCOUNTS = [
+  ADMIN_ACCOUNT,
+  ...BGH_ACCOUNTS,
+  ...CLASSES_INFO.map(c => ({
+    email: c.email,
+    name: c.gvcn,
+    role: 'GVCN',
+    title: 'GVCN lớp ' + c.cls,
+    cls: c.cls,
+    phone: c.phone
+  }))
+];
+
+// 37 weeks: T1..T18 + DP_HK1 (HK1), T19..T35 + DP_HK2 (HK2)
+const ALL_WEEKS = [
+  ...Array.from({ length: 18 }, (_, i) => ({ id: 'T' + (i + 1), label: 'Tuần ' + (i + 1), semester: 'HK1', order: i + 1 })),
+  { id: 'DP_HK1', label: 'Tuần dự phòng HKI', semester: 'HK1', order: 19 },
+  ...Array.from({ length: 17 }, (_, i) => ({ id: 'T' + (i + 19), label: 'Tuần ' + (i + 19), semester: 'HK2', order: i + 20 })),
+  { id: 'DP_HK2', label: 'Tuần dự phòng HKII', semester: 'HK2', order: 37 }
+];
+
+const DEFAULT_MONTH_CONFIG = [
+  { month: 1, name: 'Tháng 9', weeks: ['T1', 'T2', 'T3', 'T4'] },
+  { month: 2, name: 'Tháng 10', weeks: ['T5', 'T6', 'T7', 'T8'] },
+  { month: 3, name: 'Tháng 11', weeks: ['T9', 'T10', 'T11', 'T12'] },
+  { month: 4, name: 'Tháng 12', weeks: ['T13', 'T14', 'T15', 'T16', 'T17'] },
+  { month: 5, name: 'Tháng 1', weeks: ['T18', 'DP_HK1', 'T19', 'T20'] },
+  { month: 6, name: 'Tháng 2', weeks: ['T21', 'T22', 'T23', 'T24'] },
+  { month: 7, name: 'Tháng 3', weeks: ['T25', 'T26', 'T27', 'T28'] },
+  { month: 8, name: 'Tháng 4', weeks: ['T29', 'T30', 'T31', 'T32'] },
+  { month: 9, name: 'Tháng 5', weeks: ['T33', 'T34', 'T35', 'DP_HK2'] }
+];
+
+// 8 official discipline categories matching exact school Excel & Regulation
+const DISCIPLINE_CATEGORIES = [
+  {
+    key: 'muon', shortLabel: 'Muộn', fullLabel: 'Muộn (15đ, -1đ)', maxPoints: 15,
+    items: [
+      { name: 'Đi học muộn', points: 1 },
+      { name: 'Tập trung / chào cờ muộn', points: 1 }
+    ]
+  },
+  {
+    key: 'giaothong', shortLabel: 'Giao thông', fullLabel: 'Vi phạm giao thông (10đ, -3đ)', maxPoints: 10,
+    items: [
+      { name: 'Không đội mũ BH / Mũ BH sai quy định', points: 3 },
+      { name: 'Đèo ba', points: 3 },
+      { name: 'Đi xe trong sân trường', points: 3 },
+      { name: 'Xe không gương / Vi phạm ATGT khác', points: 3 }
+    ]
+  },
+  {
+    key: 'vang', shortLabel: 'Vắng', fullLabel: 'Vắng (10đ, CP -1đ / KP -2đ)', maxPoints: 10,
+    items: [
+      { name: 'Vắng học có phép', points: 1 },
+      { name: 'Vắng học không phép', points: 2 },
+      { name: 'Vắng có giấy đi viện / gia đình đám hiếu (0đ)', points: 0 }
+    ]
+  },
+  {
+    key: 'pkl', shortLabel: 'Xe PKL / Gửi ngoài', fullLabel: 'Đi xe PKL, Gửi xe ngoài (10đ, -10đ)', maxPoints: 10,
+    items: [
+      { name: 'Đi xe phân khối lớn (PKL)', points: 10 },
+      { name: 'Gửi xe ngoài khu vực nhà trường', points: 10 }
+    ]
+  },
+  {
+    key: 'trangphuc', shortLabel: 'Trang phục', fullLabel: 'Trang phục (20đ, -1đ)', maxPoints: 20,
+    items: [
+      { name: 'Không đeo phù hiệu / Sai phù hiệu', points: 1 },
+      { name: 'Không sơ vin', points: 1 },
+      { name: 'Đi dép lê / Sai dép quy định', points: 1 },
+      { name: 'Nhuộm tóc / Tóc sai quy định', points: 1 },
+      { name: 'Sai đồng phục áo/quần', points: 1 }
+    ]
+  },
+  {
+    key: 'vesinh', shortLabel: 'Vệ sinh', fullLabel: 'Vệ sinh lớp (15đ, -3đ)', maxPoints: 15,
+    items: [
+      { name: 'Lớp bẩn / Xả rác không đúng quy định', points: 3 },
+      { name: 'Không giặt dẻ lau bảng', points: 3 },
+      { name: 'Trực nhật muộn / Không trực nhật', points: 3 }
+    ]
+  },
+  {
+    key: 'nghiemtrong', shortLabel: 'ĐN / HT / SDĐT', fullLabel: 'Đánh nhau, hút thuốc (-5đ) / SDĐT (-3đ) (10đ)', maxPoints: 10,
+    items: [
+      { name: 'Sử dụng điện thoại trong giờ học', points: 3 },
+      { name: 'Hút thuốc / Thuốc lá điện tử', points: 5 },
+      { name: 'Đánh nhau / Gây gổ mất ANTT', points: 5 }
+    ]
+  },
+  {
+    key: 'dienquat', shortLabel: 'Quạt / Điện', fullLabel: 'Không tắt quạt, điện (10đ, -3đ)', maxPoints: 10,
+    items: [
+      { name: 'Không tắt quạt khi ra khỏi lớp', points: 3 },
+      { name: 'Không tắt điện khi ra khỏi lớp', points: 3 },
+      { name: 'Không đóng cài cửa / bảo quản CSVC', points: 3 }
+    ]
+  }
+];
+
+/* ======================== STATE & STORAGE ======================== */
+const STORAGE_KEY = 'THPT_ND_THI_DUA_STATE_V1';
+
+function createInitialState() {
+  return {
+    schoolYear: '2026-2027',
+    activeWeekId: 'T16', // Declared active week matching 21/12/2026 (Tuần 16 - Lớp trực 11A7)
+    cloudUrl: '',
+    passwords: {}, // email -> custom password (empty means DEFAULT_PASSWORD)
+    monthConfig: JSON.parse(JSON.stringify(DEFAULT_MONTH_CONFIG)),
+    weekConfigs: {
+      T15: {
+        weekId: 'T15', semester: 'HK1', startDate: '2026-12-14', endDate: '2026-12-19',
+        dutyClass: '11A6', extraEmails: [], locked: true
+      },
+      T16: {
+        weekId: 'T16', semester: 'HK1', startDate: '2026-12-21', endDate: '2026-12-26',
+        dutyClass: '11A7', extraEmails: [], locked: false
+      }
+    },
+    violations: [], // {id, weekId, date, session, cls, studentName, catKey, violationName, points, note, createdBy, createdAt}
+    academics: {
+      T15: JSON.parse(JSON.stringify(WEEK15_REAL_ACADEMICS))
+    },
+    doanScores: {
+      HK1: {}, // cls -> { base: 100, plus: 0, minus: 0, note: '' }
+      HK2: {}
+    }
+  };
+}
+
+let state = loadState();
+let currentUser = null;
+let currentTab = 'dashboard';
+let adminViewWeekId = state.activeWeekId || 'T16';
+let reportSubTab = 'month';
+let selectedMonthIdx = 3; // Tháng 12
+let rangeStart = '2026-12-01';
+let rangeEnd = '2026-12-31';
+let weeklyChartInstance = null;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return Object.assign(createInitialState(), parsed);
+    }
+  } catch (e) {}
+  return createInitialState();
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {}
+}
+
+/* ======================== HELPERS ======================== */
+function esc(str) {
+  return String(str ?? '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+}
+
+function formatDateVN(iso) {
+  if (!iso) return '';
+  const parts = String(iso).split('-');
+  if (parts.length !== 3) return iso;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function getDayOfWeekVN(iso) {
+  if (!iso) return '';
+  const d = new Date(iso + 'T00:00:00');
+  const names = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+  return names[d.getDay()] || '';
+}
+
+function isSunday(iso) {
+  if (!iso) return false;
+  return new Date(iso + 'T00:00:00').getDay() === 0;
+}
+
+function getWeekMeta(weekId) {
+  return ALL_WEEKS.find(w => w.id === weekId) || { id: weekId, label: weekId, semester: 'HK1', order: 1 };
+}
+
+function getClassInfo(cls) {
+  return CLASSES_INFO.find(c => c.cls === cls) || { cls, grade: 10, defaultPeriods: 29, gvcn: '', email: '', size: 0 };
+}
+
+function getAccount(email) {
+  const em = String(email || '').trim().toLowerCase();
+  return ALL_ACCOUNTS.find(a => a.email.toLowerCase() === em) || null;
+}
+
+function getPasswordFor(email) {
+  const em = String(email || '').trim().toLowerCase();
+  return state.passwords[em] || DEFAULT_PASSWORD;
+}
+
+function canTrackWeek(user, weekId) {
+  if (!user || !weekId) return false;
+  if (user.role === 'ADMIN') return true;
+  if (user.role !== 'GVCN') return false;
+  if (!state.activeWeekId || state.activeWeekId !== weekId) return false;
+  const cfg = state.weekConfigs[weekId];
+  if (!cfg || cfg.locked) return false;
+  const dutyInfo = getClassInfo(cfg.dutyClass);
+  if (dutyInfo && dutyInfo.email.toLowerCase() === user.email.toLowerCase()) return true;
+  if (Array.isArray(cfg.extraEmails) && cfg.extraEmails.includes(user.email.toLowerCase())) return true;
+  return false;
+}
+
+function getWeekDaysMonToSat(startIso) {
+  if (!startIso) return [];
+  const base = new Date(startIso + 'T00:00:00');
+  // Adjust to Monday if needed
+  const day = base.getDay();
+  const diff = day === 0 ? 1 : (1 - day);
+  base.setDate(base.getDate() + diff);
+  const days = [];
+  const labels = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+  for (let i = 0; i < 6; i++) {
+    const d = new Date(base);
+    d.setDate(base.getDate() + i);
+    const iso = d.toISOString().slice(0, 10);
+    days.push({ iso, label: labels[i], short: `${labels[i]} (${formatDateVN(iso).slice(0, 5)})` });
+  }
+  return days;
+}
+
+function showToast(msg, type = 'success') {
+  const el = document.createElement('div');
+  const colors = {
+    success: 'bg-emerald-600 text-white',
+    error: 'bg-red-600 text-white',
+    info: 'bg-blue-700 text-white',
+    warn: 'bg-amber-600 text-white'
+  };
+  el.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transition-all`;
+  el.textContent = msg;
+  const box = document.getElementById('toastContainer');
+  box.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 3200);
+}
+
+function openModal(title, bodyHtml, buttons = []) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = bodyHtml;
+  const footer = document.getElementById('modalFooter');
+  footer.innerHTML = '';
+  buttons.forEach(b => {
+    const btn = document.createElement('button');
+    btn.className = b.cls || 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700';
+    btn.textContent = b.label;
+    btn.addEventListener('click', () => {
+      if (b.onClick) b.onClick();
+      if (b.close !== false) closeModal();
+    });
+    footer.appendChild(btn);
+  });
+  document.getElementById('modalOverlay').classList.remove('hidden');
+  lucide.createIcons();
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.add('hidden');
+}
+
+/* ======================== SCORING ENGINE (EXACT SCHOOL FORMULAS) ======================== */
+function computeRanks(rows, key) {
+  const sorted = [...rows].sort((a, b) => b[key] - a[key]);
+  const rankMap = {};
+  let prevVal = null;
+  let prevRank = 0;
+  sorted.forEach((r, idx) => {
+    if (r[key] === prevVal) {
+      rankMap[r.cls] = prevRank;
+    } else {
+      prevRank = idx + 1;
+      prevVal = r[key];
+      rankMap[r.cls] = prevRank;
+    }
+  });
+  return rankMap;
+}
+
+function computeWeekEvaluation(weekId) {
+  const weekViols = state.violations.filter(v => v.weekId === weekId);
+  const weekAcad = state.academics[weekId] || {};
+
+  const rows = CLASSES_INFO.map(ci => {
+    const cls = ci.cls;
+    const ac = weekAcad[cls] || { tot: ci.defaultPeriods, kha: 0, tb: 0, yeu: 0, totalPeriods: ci.defaultPeriods, noBook: false };
+    const totalP = Math.max(1, Number(ac.totalPeriods || ci.defaultPeriods));
+    const tot = Number(ac.tot || 0);
+    const kha = Number(ac.kha || 0);
+    const tb = Number(ac.tb || 0);
+    const yeu = Number(ac.yeu || 0);
+    const noBook = Boolean(ac.noBook);
+
+    // Formula from school Excel: =ROUND((B*5 + C*3 + D*0 + E*(-2))/F, 1) ; =G*30
+    const rawRatio = (tot * 5 + kha * 3 + tb * 0 + yeu * (-2)) / totalP;
+    const ratio = Math.round(rawRatio * 10) / 10;
+    let acadScore = Math.round((ratio * 30) * 10) / 10;
+    if (noBook) acadScore = Math.max(0, acadScore - 5);
+
+    // Discipline: 8 categories
+    const clsViols = weekViols.filter(v => v.cls === cls);
+    const catScores = {};
+    let discSum = 0;
+    DISCIPLINE_CATEGORIES.forEach(cat => {
+      const deducted = clsViols.filter(v => v.catKey === cat.key).reduce((s, x) => s + Number(x.points || 0), 0);
+      const val = Math.max(0, cat.maxPoints - deducted);
+      catScores[cat.key] = val;
+      discSum += val;
+    });
+    if (noBook) discSum = Math.max(0, discSum - 5);
+
+    const totalScore = Math.round((acadScore + discSum) * 10) / 10;
+    return {
+      cls, grade: ci.grade, gvcn: ci.gvcn,
+      tot, kha, tb, yeu, totalPeriods: totalP, noBook, ratio, acadScore,
+      catScores, discScore: discSum, totalScore,
+      violationCount: clsViols.length
+    };
+  });
+
+  const acadRanks = computeRanks(rows, 'acadScore');
+  const discRanks = computeRanks(rows, 'discScore');
+  const totalRanks = computeRanks(rows, 'totalScore');
+  rows.forEach(r => {
+    r.acadRank = acadRanks[r.cls];
+    r.discRank = discRanks[r.cls];
+    r.totalRank = totalRanks[r.cls];
+  });
+  return { rows, violations: weekViols };
+}
+
+function getRecordedWeekIds() {
+  const set = new Set(Object.keys(state.weekConfigs));
+  Object.keys(state.academics).forEach(w => set.add(w));
+  state.violations.forEach(v => set.add(v.weekId));
+  return ALL_WEEKS.map(w => w.id).filter(id => set.has(id));
+}
+
+function computeMultiWeekEvaluation(weekIds, includeDoanSem = null) {
+  const validWeeks = weekIds.filter(wid => state.weekConfigs[wid] || state.academics[wid] || state.violations.some(v => v.weekId === wid));
+  const perWeek = validWeeks.map(wid => computeWeekEvaluation(wid));
+
+  const rows = CLASSES_INFO.map(ci => {
+    let acadSum = 0, discSum = 0, violCount = 0;
+    perWeek.forEach(pw => {
+      const r = pw.rows.find(x => x.cls === ci.cls);
+      if (r) {
+        acadSum += r.acadScore;
+        discSum += r.discScore;
+        violCount += r.violationCount;
+      }
+    });
+    acadSum = Math.round(acadSum * 10) / 10;
+    discSum = Math.round(discSum * 10) / 10;
+
+    let doanScore = 0, doanBase = 100, doanPlus = 0, doanMinus = 0;
+    if (includeDoanSem) {
+      const d = (state.doanScores[includeDoanSem] && state.doanScores[includeDoanSem][ci.cls]) || { base: 100, plus: 0, minus: 0 };
+      doanBase = Number(d.base ?? 100);
+      doanPlus = Number(d.plus || 0);
+      doanMinus = Number(d.minus || 0);
+      doanScore = doanBase + doanPlus - doanMinus;
+    }
+    const totalScore = Math.round((acadSum + discSum + (includeDoanSem ? doanScore : 0)) * 10) / 10;
+    return {
+      cls: ci.cls, grade: ci.grade, gvcn: ci.gvcn,
+      weeksCount: validWeeks.length,
+      acadScore: acadSum, discScore: discSum,
+      doanBase, doanPlus, doanMinus, doanScore,
+      totalScore, violationCount: violCount
+    };
+  });
+
+  const acadRanks = computeRanks(rows, 'acadScore');
+  const discRanks = computeRanks(rows, 'discScore');
+  const totalRanks = computeRanks(rows, 'totalScore');
+  rows.forEach(r => {
+    r.acadRank = acadRanks[r.cls];
+    r.discRank = discRanks[r.cls];
+    r.totalRank = totalRanks[r.cls];
+  });
+
+  const violations = state.violations.filter(v => validWeeks.includes(v.weekId));
+  return { rows, violations, validWeeks };
+}
+
+function computeDateRangeEvaluation(startIso, endIso) {
+  const matchedWeeks = Object.keys(state.weekConfigs).filter(wid => {
+    const cfg = state.weekConfigs[wid];
+    if (!cfg.startDate || !cfg.endDate) return false;
+    return !(cfg.endDate < startIso || cfg.startDate > endIso);
+  });
+  const baseEval = computeMultiWeekEvaluation(matchedWeeks, null);
+  const rangedViols = state.violations.filter(v => v.date >= startIso && v.date <= endIso);
+  // Recalculate violationCount strictly by date range
+  baseEval.rows.forEach(r => {
+    r.violationCount = rangedViols.filter(v => v.cls === r.cls).length;
+  });
+  return { rows: baseEval.rows, violations: rangedViols, validWeeks: matchedWeeks };
+}
+
+function computeFullYearEvaluation() {
+  const hk1Ids = ALL_WEEKS.filter(w => w.semester === 'HK1').map(w => w.id);
+  const hk2Ids = ALL_WEEKS.filter(w => w.semester === 'HK2').map(w => w.id);
+  const hk1 = computeMultiWeekEvaluation(hk1Ids, 'HK1');
+  const hk2 = computeMultiWeekEvaluation(hk2Ids, 'HK2');
+
+  const rows = CLASSES_INFO.map(ci => {
+    const r1 = hk1.rows.find(x => x.cls === ci.cls);
+    const r2 = hk2.rows.find(x => x.cls === ci.cls);
+    const s1 = r1 ? r1.totalScore : 0;
+    const s2 = r2 ? r2.totalScore : 0;
+    // Quy chế yêu cầu: Đánh giá thi đua cả năm = HKII nhân hệ số 2
+    const weightedSum = Math.round((s1 + s2 * 2) * 10) / 10;
+    const weightedAvg = Math.round(((s1 + s2 * 2) / 3) * 10) / 10;
+    const clsViols = state.violations.filter(v => v.cls === ci.cls);
+    const hasSevere = clsViols.some(v => v.catKey === 'pkl' || (v.catKey === 'nghiemtrong' && v.points >= 5));
+    return {
+      cls: ci.cls, grade: ci.grade, gvcn: ci.gvcn,
+      hk1Score: s1, hk1Rank: r1 ? r1.totalRank : 26,
+      hk2Score: s2, hk2Rank: r2 ? r2.totalRank : 26,
+      weightedSum, weightedAvg,
+      violationCount: clsViols.length,
+      hasSevere
+    };
+  });
+
+  const yearRanks = computeRanks(rows, 'weightedSum');
+  rows.forEach(r => {
+    r.totalRank = yearRanks[r.cls];
+    if (r.totalRank <= 10 && !r.hasSevere) r.suggestedTitle = 'Đủ đk xét TT Xuất sắc';
+    else if (r.totalRank <= 18 && !r.hasSevere) r.suggestedTitle = 'Đủ đk xét Tiên tiến';
+    else r.suggestedTitle = r.hasSevere ? 'Có vi phạm nặng' : 'Chưa đạt danh hiệu';
+  });
+
+  return { rows, violations: state.violations, hk1Weeks: hk1.validWeeks.length, hk2Weeks: hk2.validWeeks.length };
+}
+
+/* ======================== EXCEL & PRINT EXPORTS ======================== */
+function exportExcelReport(title, subtitle, mode, dataObj) {
+  if (typeof XLSX === 'undefined') {
+    showToast('Thư viện xuất Excel đang tải, vui lòng thử lại sau vài giây.', 'warn');
+    return;
+  }
+  const wb = XLSX.utils.book_new();
+  const sheet1Rows = [
+    [PROVINCE_DEPT + ' - ' + SCHOOL_NAME],
+    [title.toUpperCase()],
+    [subtitle],
+    []
+  ];
+
+  if (mode === 'week') {
+    sheet1Rows.push([
+      'Lớp', 'GVCN', 'Giờ Tốt (5)', 'Giờ Khá (3)', 'Giờ TB (0)', 'Giờ Yếu (-2)', 'Số giờ', 'Tỉ lệ', 'Tổng HT (150)', 'Xếp thứ HT',
+      'Muộn (15)', 'GT (10)', 'Vắng (10)', 'PKL (10)', 'Tr.Phục (20)', 'V.Sinh (15)', 'ĐN/HT/SDĐT (10)', 'Điện/Quạt (10)', 'Tổng NN (100)', 'Xếp thứ NN',
+      'Tổng Tuần (250)', 'Xếp thứ Chung', 'Ghi chú'
+    ]);
+    dataObj.rows.forEach(r => {
+      sheet1Rows.push([
+        r.cls, r.gvcn, r.tot, r.kha, r.tb, r.yeu, r.totalPeriods, r.ratio, r.acadScore, r.acadRank,
+        r.catScores.muon, r.catScores.giaothong, r.catScores.vang, r.catScores.pkl, r.catScores.trangphuc,
+        r.catScores.vesinh, r.catScores.nghiemtrong, r.catScores.dienquat, r.discScore, r.discRank,
+        r.totalScore, r.totalRank, r.noBook ? 'Không nộp SĐB (-5đ HT, -5đ NN)' : ''
+      ]);
+    });
+  } else if (mode === 'year') {
+    sheet1Rows.push([
+      'Lớp', 'Khối', 'GVCN', 'Điểm HKI', 'Thứ HKI', 'Điểm HKII', 'Thứ HKII', 'Tổng quy đổi (HKI + HKII×2)', 'TB Cả năm (HS2)', 'Xếp thứ Cả năm', 'Số lượt VP', 'Dự kiến danh hiệu'
+    ]);
+    dataObj.rows.forEach(r => {
+      sheet1Rows.push([
+        r.cls, 'Khối ' + r.grade, r.gvcn, r.hk1Score, r.hk1Rank, r.hk2Score, r.hk2Rank,
+        r.weightedSum, r.weightedAvg, r.totalRank, r.violationCount, r.suggestedTitle
+      ]);
+    });
+  } else {
+    const hasDoan = mode === 'hk1' || mode === 'hk2';
+    const hdr = ['Lớp', 'GVCN', 'Số tuần', 'Tổng điểm Học tập', 'Xếp thứ HT', 'Tổng điểm Nề nếp', 'Xếp thứ NN'];
+    if (hasDoan) hdr.push('HĐ Đoàn (Gốc 100)', 'Điểm cộng Đoàn', 'Điểm trừ Đoàn', 'Tổng HĐ Đoàn');
+    hdr.push('Tổng điểm Thi đua', 'Xếp thứ Chung', 'Số lượt vi phạm');
+    sheet1Rows.push(hdr);
+    dataObj.rows.forEach(r => {
+      const row = [r.cls, r.gvcn, r.weeksCount, r.acadScore, r.acadRank, r.discScore, r.discRank];
+      if (hasDoan) row.push(r.doanBase, r.doanPlus, r.doanMinus, r.doanScore);
+      row.push(r.totalScore, r.totalRank, r.violationCount);
+      sheet1Rows.push(row);
+    });
+  }
+
+  const ws1 = XLSX.utils.aoa_to_sheet(sheet1Rows);
+  XLSX.utils.book_append_sheet(wb, ws1, 'Ket_qua_thi_dua');
+
+  // Sheet 2: Phụ lục thống kê lỗi vi phạm học sinh theo từng lớp
+  const sheet2Rows = [
+    ['PHỤ LỤC THỐNG KÊ LỖI VI PHẠM CỦA HỌC SINH THEO TỪNG LỚP'],
+    [title + ' — ' + subtitle],
+    [],
+    ['STT', 'Lớp', 'Họ và tên học sinh', 'Tuần', 'Ngày vi phạm', 'Buổi', 'Nhóm lỗi', 'Lỗi vi phạm cụ thể', 'Điểm trừ', 'Ghi chú', 'Người ghi nhận']
+  ];
+  const sortedViols = [...(dataObj.violations || [])].sort((a, b) => a.cls.localeCompare(b.cls) || a.date.localeCompare(b.date));
+  sortedViols.forEach((v, idx) => {
+    const cat = DISCIPLINE_CATEGORIES.find(c => c.key === v.catKey);
+    sheet2Rows.push([
+      idx + 1, v.cls, v.studentName, getWeekMeta(v.weekId).label, formatDateVN(v.date), v.session,
+      cat ? cat.shortLabel : v.catKey, v.violationName, v.points, v.note || '', v.createdBy || ''
+    ]);
+  });
+  if (sortedViols.length === 0) {
+    sheet2Rows.push(['', '', 'Không có học sinh vi phạm trong giai đoạn này', '', '', '', '', '', '', '', '']);
+  }
+  const ws2 = XLSX.utils.aoa_to_sheet(sheet2Rows);
+  XLSX.utils.book_append_sheet(wb, ws2, 'Phu_luc_vi_pham_HS');
+
+  const safeFile = title.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40) + '.xlsx';
+  XLSX.writeFile(wb, safeFile);
+  showToast('Đã xuất tệp Excel kèm Phụ lục vi phạm học sinh!', 'success');
+}
+
+function printReport(title, subtitle, mode, dataObj) {
+  const today = new Date();
+  const dateStr = `Nam Minh, ngày ${today.getDate()} tháng ${today.getMonth() + 1} năm ${today.getFullYear()}`;
+  let tableHtml = '';
+
+  if (mode === 'week') {
+    tableHtml = `
+      <table>
+        <thead>
+          <tr style="background:#e2e8f0;font-weight:bold;text-align:center;">
+            <th rowspan="2">Lớp</th>
+            <th colspan="6">XẾP LOẠI GIỜ HỌC (150đ)</th>
+            <th colspan="10">XẾP LOẠI NỀ NẾP (100đ)</th>
+            <th rowspan="2">Tổng Tuần</th>
+            <th rowspan="2">Xếp thứ</th>
+          </tr>
+          <tr style="background:#f1f5f9;font-size:10px;text-align:center;">
+            <th>Tốt</th><th>Khá</th><th>TB</th><th>Yếu</th><th>Tổng HT</th><th>Thứ HT</th>
+            <th>Muộn</th><th>GT</th><th>Vắng</th><th>PKL</th><th>T.Phục</th><th>V.Sinh</th><th>ĐN/SDĐT</th><th>Đ.Quạt</th><th>Tổng NN</th><th>Thứ NN</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${dataObj.rows.map(r => `
+            <tr style="text-align:center;">
+              <td style="font-weight:bold;">${esc(r.cls)}</td>
+              <td>${r.tot}</td><td>${r.kha}</td><td>${r.tb}</td><td>${r.yeu}</td>
+              <td style="font-weight:bold;">${r.acadScore}</td><td>${r.acadRank}</td>
+              <td>${r.catScores.muon}</td><td>${r.catScores.giaothong}</td><td>${r.catScores.vang}</td>
+              <td>${r.catScores.pkl}</td><td>${r.catScores.trangphuc}</td><td>${r.catScores.vesinh}</td>
+              <td>${r.catScores.nghiemtrong}</td><td>${r.catScores.dienquat}</td>
+              <td style="font-weight:bold;">${r.discScore}</td><td>${r.discRank}</td>
+              <td style="font-weight:bold;background:#eff6ff;">${r.totalScore}</td>
+              <td style="font-weight:bold;">${r.totalRank}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>`;
+  } else if (mode === 'year') {
+    tableHtml = `
+      <table>
+        <thead>
+          <tr style="background:#e2e8f0;font-weight:bold;text-align:center;">
+            <th>Lớp</th><th>GVCN</th><th>Điểm HKI</th><th>Thứ HKI</th><th>Điểm HKII</th><th>Thứ HKII</th>
+            <th>Tổng QĐ (HKI+2×HKII)</th><th>TB Cả năm</th><th>Xếp thứ</th><th>Lượt VP</th><th>Dự kiến danh hiệu</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${dataObj.rows.map(r => `
+            <tr style="text-align:center;">
+              <td style="font-weight:bold;">${esc(r.cls)}</td>
+              <td style="text-align:left;">${esc(r.gvcn)}</td>
+              <td>${r.hk1Score}</td><td>${r.hk1Rank}</td><td>${r.hk2Score}</td><td>${r.hk2Rank}</td>
+              <td style="font-weight:bold;">${r.weightedSum}</td><td>${r.weightedAvg}</td>
+              <td style="font-weight:bold;">${r.totalRank}</td><td>${r.violationCount}</td>
+              <td style="text-align:left;">${esc(r.suggestedTitle)}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>`;
+  } else {
+    const hasDoan = mode === 'hk1' || mode === 'hk2';
+    tableHtml = `
+      <table>
+        <thead>
+          <tr style="background:#e2e8f0;font-weight:bold;text-align:center;">
+            <th>Lớp</th><th>GVCN</th><th>Số tuần</th><th>Tổng HT</th><th>Thứ HT</th><th>Tổng NN</th><th>Thứ NN</th>
+            ${hasDoan ? '<th>HĐ Đoàn</th>' : ''}
+            <th>Tổng điểm</th><th>Xếp thứ</th><th>Lượt VP</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${dataObj.rows.map(r => `
+            <tr style="text-align:center;">
+              <td style="font-weight:bold;">${esc(r.cls)}</td>
+              <td style="text-align:left;">${esc(r.gvcn)}</td>
+              <td>${r.weeksCount}</td><td>${r.acadScore}</td><td>${r.acadRank}</td>
+              <td>${r.discScore}</td><td>${r.discRank}</td>
+              ${hasDoan ? `<td>${r.doanScore}</td>` : ''}
+              <td style="font-weight:bold;background:#eff6ff;">${r.totalScore}</td>
+              <td style="font-weight:bold;">${r.totalRank}</td><td>${r.violationCount}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>`;
+  }
+
+  const sortedViols = [...(dataObj.violations || [])].sort((a, b) => a.cls.localeCompare(b.cls) || a.date.localeCompare(b.date));
+  const appendixHtml = `
+    <div class="print-break" style="margin-top:24px;">
+      <h3 style="text-align:center;font-weight:bold;font-size:14px;margin-bottom:4px;">PHỤ LỤC THỐNG KÊ LỖI VI PHẠM HỌC SINH THEO TỪNG LỚP</h3>
+      <p style="text-align:center;font-size:11px;margin-bottom:10px;">(${esc(title)} — ${esc(subtitle)})</p>
+      <table>
+        <thead>
+          <tr style="background:#e2e8f0;font-weight:bold;text-align:center;">
+            <th>STT</th><th>Lớp</th><th>Họ và tên học sinh</th><th>Tuần</th><th>Ngày</th><th>Buổi</th><th>Lỗi vi phạm</th><th>Trừ điểm</th><th>Ghi chú</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${sortedViols.length ? sortedViols.map((v, i) => `
+            <tr>
+              <td style="text-align:center;">${i + 1}</td>
+              <td style="text-align:center;font-weight:bold;">${esc(v.cls)}</td>
+              <td>${esc(v.studentName)}</td>
+              <td style="text-align:center;">${esc(getWeekMeta(v.weekId).label)}</td>
+              <td style="text-align:center;">${formatDateVN(v.date)}</td>
+              <td style="text-align:center;">${esc(v.session)}</td>
+              <td>${esc(v.violationName)}</td>
+              <td style="text-align:center;">-${v.points}</td>
+              <td>${esc(v.note || '')}</td>
+            </tr>`).join('') : '<tr><td colspan="9" style="text-align:center;padding:12px;">Không có học sinh vi phạm trong giai đoạn này.</td></tr>'}
+        </tbody>
+      </table>
+    </div>`;
+
+  document.getElementById('printArea').innerHTML = `
+    <div style="display:flex;justify-content:space-between;margin-bottom:14px;font-size:12px;">
+      <div style="text-align:center;">
+        <div>${PROVINCE_DEPT}</div>
+        <div style="font-weight:bold;">${SCHOOL_NAME}</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-weight:bold;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+        <div style="font-weight:bold;text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</div>
+        <div style="font-style:italic;margin-top:4px;">${dateStr}</div>
+      </div>
+    </div>
+    <h2 style="text-align:center;font-weight:bold;font-size:16px;margin:8px 0 4px;">${esc(title.toUpperCase())}</h2>
+    <p style="text-align:center;font-size:12px;margin-bottom:14px;">${esc(subtitle)}</p>
+    ${tableHtml}
+    <div style="display:flex;justify-content:space-between;margin-top:24px;font-size:12px;text-align:center;">
+      <div style="width:45%;">
+        <div style="font-weight:bold;">NGƯỜI LẬP BIỂU / BÍ THƯ ĐOÀN TRƯỜNG</div>
+        <div style="margin-top:48px;font-weight:bold;">Nguyễn Thị Hồng Hạnh</div>
+      </div>
+      <div style="width:45%;">
+        <div style="font-weight:bold;">XÁC NHẬN CỦA BAN GIÁM HIỆU</div>
+        <div style="margin-top:48px;font-weight:bold;">&nbsp;</div>
+      </div>
+    </div>
+    ${appendixHtml}
+  `;
+  window.print();
+}
+
+/* ======================== CLOUD SYNC (GAS) ======================== */
+async function pushToCloud() {
+  if (!state.cloudUrl) {
+    showToast('Chưa cấu hình URL Google Apps Script (/exec).', 'warn');
+    return;
+  }
+  try {
+    showToast('Đang đồng bộ dữ liệu lên Google Sheets...', 'info');
+    const res = await fetch(state.cloudUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'sync_all',
+        actor: currentUser ? currentUser.email : 'system',
+        payload: {
+          schoolYear: state.schoolYear,
+          activeWeekId: state.activeWeekId,
+          monthConfig: state.monthConfig,
+          passwords: state.passwords,
+          weekConfigs: state.weekConfigs,
+          violations: state.violations,
+          academics: state.academics,
+          doanScores: state.doanScores
+        }
+      })
+    });
+    const data = await res.json();
+    if (data && data.ok) {
+      showToast('Đồng bộ lên Google Sheets thành công!', 'success');
+    } else {
+      showToast('Lỗi đồng bộ: ' + (data && data.error ? data.error : 'Không rõ'), 'error');
+    }
+  } catch (err) {
+    showToast('Không thể kết nối URL Apps Script (kiểm tra quyền Anyone và kết nối mạng).', 'error');
+  }
+}
+
+async function pullFromCloud() {
+  if (!state.cloudUrl) {
+    showToast('Chưa cấu hình URL Google Apps Script (/exec).', 'warn');
+    return;
+  }
+  try {
+    showToast('Đang tải dữ liệu từ Google Sheets...', 'info');
+    const res = await fetch(state.cloudUrl + '?action=pull');
+    const data = await res.json();
+    if (!data || !data.ok) {
+      showToast('Không tải được dữ liệu từ Cloud.', 'error');
+      return;
+    }
+    if (data.meta) {
+      if (data.meta.schoolYear) state.schoolYear = data.meta.schoolYear;
+      state.activeWeekId = data.meta.activeWeekId || null;
+      if (data.meta.monthConfig) {
+        try { state.monthConfig = JSON.parse(data.meta.monthConfig); } catch (e) {}
+      }
+    }
+    if (Array.isArray(data.users)) {
+      data.users.forEach(u => { if (u.email && u.password) state.passwords[String(u.email).toLowerCase()] = String(u.password); });
+    }
+    if (Array.isArray(data.weeks) && data.weeks.length) {
+      const wc = {};
+      data.weeks.forEach(w => {
+        let extra = [];
+        try { extra = JSON.parse(w.extraEmailsJson || '[]'); } catch (e) {}
+        wc[w.weekId] = {
+          weekId: w.weekId, semester: w.semester, startDate: String(w.startDate).slice(0, 10),
+          endDate: String(w.endDate).slice(0, 10), dutyClass: w.dutyClass, extraEmails: extra,
+          locked: String(w.locked).toUpperCase() === 'TRUE'
+        };
+      });
+      state.weekConfigs = wc;
+    }
+    if (Array.isArray(data.violations)) {
+      state.violations = data.violations.map(v => ({
+        id: String(v.id), weekId: String(v.weekId), date: String(v.date).slice(0, 10),
+        session: String(v.session), cls: String(v.cls), studentName: String(v.studentName),
+        catKey: String(v.catKey), violationName: String(v.violationName),
+        points: Number(v.points || 0), note: String(v.note || ''),
+        createdBy: String(v.createdBy || ''), createdAt: String(v.createdAt || '')
+      }));
+    }
+    if (Array.isArray(data.academics)) {
+      const ac = {};
+      data.academics.forEach(a => {
+        ac[a.weekId] = ac[a.weekId] || {};
+        ac[a.weekId][a.cls] = {
+          tot: Number(a.tot || 0), kha: Number(a.kha || 0), tb: Number(a.tb || 0), yeu: Number(a.yeu || 0),
+          totalPeriods: Number(a.totalPeriods || 29), noBook: String(a.noBook).toUpperCase() === 'TRUE',
+          updatedBy: String(a.updatedBy || ''), updatedAt: String(a.updatedAt || '')
+        };
+      });
+      if (Object.keys(ac).length) state.academics = ac;
+    }
+    if (Array.isArray(data.doan)) {
+      data.doan.forEach(d => {
+        if (!state.doanScores[d.semester]) state.doanScores[d.semester] = {};
+        state.doanScores[d.semester][d.cls] = {
+          base: Number(d.base ?? 100), plus: Number(d.plus || 0), minus: Number(d.minus || 0), note: String(d.note || '')
+        };
+      });
+    }
+    saveState();
+    renderApp();
+    showToast('Đã đồng bộ dữ liệu mới nhất từ Google Sheets!', 'success');
+  } catch (err) {
+    showToast('Lỗi tải dữ liệu từ Cloud.', 'error');
+  }
+}
+
+/* ======================== RENDER HEADER & NAVIGATION ======================== */
+function getVisibleTabs() {
+  if (!currentUser) return [];
+  if (currentUser.role === 'ADMIN') {
+    return [
+      { id: 'admin', label: 'Khai báo & Phân quyền', icon: 'shield-check' },
+      { id: 'conduct', label: '1. Theo dõi Nền nếp', icon: 'clipboard-list' },
+      { id: 'academic', label: '2. Theo dõi Học tập (SĐB)', icon: 'book-open-check' },
+      { id: 'weekly', label: '3. Đánh giá Thi đua Tuần', icon: 'trophy' },
+      { id: 'reports', label: '4. Tháng / HK / Cả năm', icon: 'bar-chart-3' }
+    ];
+  }
+  if (currentUser.role === 'BGH') {
+    return [
+      { id: 'weekly', label: 'Đánh giá Thi đua Tuần', icon: 'trophy' },
+      { id: 'reports', label: 'Tổng hợp Tháng / HK / Cả năm', icon: 'bar-chart-3' }
+    ];
+  }
+  // GVCN: Strictly only current week!
+  if (!state.activeWeekId) {
+    return [{ id: 'locked', label: 'Thông báo tuần trực', icon: 'lock' }];
+  }
+  if (canTrackWeek(currentUser, state.activeWeekId)) {
+    return [
+      { id: 'conduct', label: '1. Theo dõi Nền nếp (Tuần hiện tại)', icon: 'clipboard-list' },
+      { id: 'academic', label: '2. Theo dõi Học tập - SĐB', icon: 'book-open-check' },
+      { id: 'weekly', label: '3. Kết quả Thi đua Tuần hiện tại', icon: 'trophy' }
+    ];
+  }
+  return [
+    { id: 'weekly', label: 'Kết quả Thi đua Tuần hiện tại', icon: 'trophy' }
+  ];
+}
+
+function getEffectiveWeekId() {
+  if (currentUser && currentUser.role === 'GVCN') {
+    return state.activeWeekId; // GVCN strictly locked to activeWeekId ONLY
+  }
+  return adminViewWeekId || state.activeWeekId || 'T16';
+}
+
+function renderHeader() {
+  document.getElementById('hdrSchoolYear').textContent = state.schoolYear;
+  document.getElementById('hdrUserName').textContent = currentUser.name;
+  document.getElementById('hdrUserRole').textContent = currentUser.title;
+
+  const aw = state.activeWeekId ? state.weekConfigs[state.activeWeekId] : null;
+  if (aw) {
+    const dInfo = getClassInfo(aw.dutyClass);
+    document.getElementById('hdrActiveWeekInfo').textContent =
+      `Tuần hiện tại: ${getWeekMeta(aw.weekId).label} (${aw.semester === 'HK1' ? 'HKI' : 'HKII'}, ${formatDateVN(aw.startDate)}–${formatDateVN(aw.endDate)}) · Trực tuần: ${aw.dutyClass} (${dInfo.gvcn})`;
+  } else {
+    document.getElementById('hdrActiveWeekInfo').textContent = 'Chưa khai báo tuần trực hiện tại';
+  }
+
+  const syncBtn = document.getElementById('btnCloudQuickSync');
+  if (state.cloudUrl) syncBtn.classList.remove('hidden');
+  else syncBtn.classList.add('hidden');
+}
+
+function renderNav() {
+  const tabs = getVisibleTabs();
+  if (!tabs.some(t => t.id === currentTab)) {
+    currentTab = tabs[0].id;
+  }
+  const box = document.getElementById('navTabsContainer');
+  box.innerHTML = tabs.map(t => `
+    <button data-tab="${t.id}" class="tab-btn ${currentTab === t.id ? 'active' : 'text-slate-600 hover:bg-slate-100'} px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5">
+      <i data-lucide="${t.icon}" class="w-4 h-4"></i> ${esc(t.label)}
+    </button>
+  `).join('');
+  box.querySelectorAll('button[data-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentTab = btn.dataset.tab;
+      renderApp();
+    });
+  });
+}
+
+function renderApp() {
+  if (!currentUser) return;
+  renderHeader();
+  renderNav();
+  const main = document.getElementById('mainContent');
+  if (weeklyChartInstance) { weeklyChartInstance.destroy(); weeklyChartInstance = null; }
+
+  if (currentTab === 'locked') renderLockedView(main);
+  else if (currentTab === 'admin') renderAdminView(main);
+  else if (currentTab === 'conduct') renderConductView(main);
+  else if (currentTab === 'academic') renderAcademicView(main);
+  else if (currentTab === 'weekly') renderWeeklyEvalView(main);
+  else if (currentTab === 'reports') renderReportsView(main);
+
+  lucide.createIcons();
+}
+
+/* ======================== VIEW: LOCKED (GVCN WHEN NO WEEK DECLARED) ======================== */
+function renderLockedView(main) {
+  main.innerHTML = `
+    <div class="max-w-xl mx-auto mt-10 bg-white rounded-2xl shadow-sm border border-amber-200 p-8 text-center">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mb-4">
+        <i data-lucide="lock" class="w-8 h-8"></i>
+      </div>
+      <h2 class="text-lg font-extrabold text-slate-800">Chưa có tuần trực nào được khai báo</h2>
+      <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+        Quản trị viên <strong>Nguyễn Thị Hồng Hạnh</strong> chưa khai báo thông tin Tuần, Học kỳ và Lớp trực tuần cho tuần này.
+        Theo quy định, Giáo viên chủ nhiệm chỉ thực hiện theo dõi sau khi Quản trị viên khai báo và chỉ xem được tuần hiện tại.
+      </p>
+    </div>
+  `;
+}
+
+/* ======================== VIEW: ADMIN DECLARATION & MANAGEMENT ======================== */
+function renderAdminView(main) {
+  const awId = state.activeWeekId || 'T16';
+  const curCfg = state.weekConfigs[awId] || { weekId: awId, semester: getWeekMeta(awId).semester, startDate: '2026-12-21', endDate: '2026-12-26', dutyClass: '11A7', extraEmails: [], locked: false };
+  const dutyInfo = getClassInfo(curCfg.dutyClass);
+
+  main.innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <!-- Left: Weekly Declaration Form -->
+      <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-blue-50/60">
+          <div>
+            <h2 class="text-base font-extrabold text-blue-950 flex items-center gap-2">
+              <i data-lucide="calendar-check-2" class="w-5 h-5 text-blue-600"></i> Khai báo Tuần trực &amp; Cấp quyền GVCN
+            </h2>
+            <p class="text-xs text-slate-600 mt-0.5">Bắt buộc khai báo hàng tuần để mở quyền theo dõi cho GVCN lớp trực tuần.</p>
+          </div>
+          ${state.activeWeekId
+            ? `<span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">Đang mở: ${esc(getWeekMeta(state.activeWeekId).label)}</span>`
+            : `<span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">Đang đóng (Chưa khai báo)</span>`}
+        </div>
+
+        <form id="declareWeekForm" class="p-5 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Năm học</label>
+              <select id="admSchoolYear" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2">
+                <option value="2026-2027" ${state.schoolYear === '2026-2027' ? 'selected' : ''}>2026-2027</option>
+                <option value="2027-2028" ${state.schoolYear === '2027-2028' ? 'selected' : ''}>2027-2028</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Học kỳ</label>
+              <select id="admSemester" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2">
+                <option value="HK1" ${curCfg.semester === 'HK1' ? 'selected' : ''}>Học kỳ I (Tuần 1–18 + Dự phòng)</option>
+                <option value="HK2" ${curCfg.semester === 'HK2' ? 'selected' : ''}>Học kỳ II (Tuần 19–35 + Dự phòng)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Tuần thi đua</label>
+              <select id="admWeekId" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 font-semibold"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Từ ngày (Thứ 2)</label>
+              <input id="admStartDate" type="date" value="${esc(curCfg.startDate)}" required class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Đến ngày (Thứ 7)</label>
+              <input id="admEndDate" type="date" value="${esc(curCfg.endDate)}" required class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Lớp trực tuần</label>
+              <select id="admDutyClass" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 font-semibold">
+                ${CLASSES_INFO.map(c => `<option value="${c.cls}" ${curCfg.dutyClass === c.cls ? 'selected' : ''}>${c.cls} — ${esc(c.gvcn)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div id="admDutyPreview" class="p-3 rounded-xl bg-orange-50 border border-orange-200 text-xs text-orange-900 flex flex-wrap items-center justify-between gap-2">
+            <div>GVCN được cấp quyền trực tuần: <strong>${esc(dutyInfo.gvcn)}</strong> (<span class="font-mono">${esc(dutyInfo.email)}</span>)</div>
+            <label class="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
+              <input id="admLockWeek" type="checkbox" ${curCfg.locked ? 'checked' : ''} class="rounded text-orange-600" /> Khóa nhập liệu tuần này
+            </label>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Cấp quyền hỗ trợ theo dõi thêm cho GVCN khác (tùy chọn)</label>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 max-h-32 overflow-y-auto p-2.5 border border-slate-200 rounded-xl bg-slate-50">
+              ${CLASSES_INFO.map(c => `
+                <label class="flex items-center gap-1.5 text-[11px] text-slate-700 cursor-pointer">
+                  <input type="checkbox" name="extraGvcn" value="${esc(c.email)}" ${(curCfg.extraEmails || []).includes(c.email) ? 'checked' : ''} class="rounded text-blue-600" />
+                  <span><strong>${c.cls}</strong> ${esc(c.gvcn.split(' ').slice(-2).join(' '))}</span>
+                </label>`).join('')}
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-2">
+            <button type="submit" class="px-4 py-2.5 rounded-xl nd-gradient text-white text-xs font-bold shadow hover:opacity-95 flex items-center gap-1.5">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i> Khai báo &amp; Kích hoạt tuần hiện tại
+            </button>
+            <button type="button" id="btnCloseActiveWeek" class="px-4 py-2.5 rounded-xl bg-amber-100 text-amber-900 hover:bg-amber-200 text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="lock" class="w-4 h-4"></i> Đóng tuần (Chưa khai báo)
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Right: Cloud Sync & Backup -->
+      <div class="space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+          <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+            <i data-lucide="cloud" class="w-4 h-4 text-blue-600"></i> Đồng bộ Đám mây (Vercel + GAS)
+          </h3>
+          <p class="text-xs text-slate-500">Dán URL Web App (<span class="font-mono">/exec</span>) từ Google Apps Script (<span class="font-mono">Code.gs</span>) để đồng bộ dữ liệu nhiều thiết bị qua Google Sheets.</p>
+          <input id="admCloudUrl" type="url" value="${esc(state.cloudUrl)}" placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full text-xs border border-slate-300 rounded-xl px-3 py-2 font-mono" />
+          <div class="flex flex-wrap gap-2">
+            <button id="btnSaveCloudUrl" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">Lưu URL</button>
+            <button id="btnPushCloud" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">Đẩy lên Cloud</button>
+            <button id="btnPullCloud" class="px-3 py-1.5 rounded-lg bg-slate-700 text-white text-xs font-bold hover:bg-slate-800">Tải từ Cloud</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+          <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+            <i data-lucide="database" class="w-4 h-4 text-orange-500"></i> Sao lưu &amp; Khôi phục dữ liệu
+          </h3>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnExportJson" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Xuất JSON</button>
+            <label class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer">
+              Nhập JSON <input id="inputImportJson" type="file" accept=".json" class="hidden" />
+            </label>
+            <button id="btnResetDemo" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold">Xóa dữ liệu thử</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom: Account Password Reset & 9-Month Config -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+            <i data-lucide="users" class="w-4 h-4 text-blue-600"></i> Quản lý tài khoản GVCN (26 lớp)
+          </h3>
+          <span class="text-[11px] text-slate-500">Mật khẩu mặc định: <span class="font-mono font-bold">Nguyendu1976@</span></span>
+        </div>
+        <div class="max-h-64 overflow-y-auto scrollbar-thin border border-slate-200 rounded-xl">
+          <table class="w-full text-xs">
+            <thead class="bg-slate-50 text-slate-600 sticky top-0">
+              <tr><th class="p-2 text-left">Lớp</th><th class="p-2 text-left">GVCN</th><th class="p-2 text-left">Email trường</th><th class="p-2 text-center">Mật khẩu</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${CLASSES_INFO.map(c => {
+                const isCustom = Boolean(state.passwords[c.email]);
+                return `<tr>
+                  <td class="p-2 font-bold text-blue-800">${c.cls}</td>
+                  <td class="p-2">${esc(c.gvcn)}</td>
+                  <td class="p-2 font-mono text-[11px] text-slate-600">${esc(c.email)}</td>
+                  <td class="p-2 text-center">
+                    ${isCustom
+                      ? `<button data-reset-email="${esc(c.email)}" class="px-2 py-1 rounded bg-orange-100 text-orange-800 hover:bg-orange-200 font-bold text-[11px]">Cấp lại mặc định</button>`
+                      : `<span class="text-slate-400 text-[11px]">Mặc định</span>`}
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2 mb-2">
+          <i data-lucide="calendar-range" class="w-4 h-4 text-orange-500"></i> Phân bổ 9 tháng thi đua (4 hoặc 5 tuần/tháng)
+        </h3>
+        <p class="text-xs text-slate-500 mb-3">Mỗi tháng tính trọn vẹn 4 hoặc 5 tuần để cả năm học gồm đúng 9 tháng thi đua.</p>
+        <div class="max-h-64 overflow-y-auto scrollbar-thin border border-slate-200 rounded-xl">
+          <table class="w-full text-xs">
+            <thead class="bg-slate-50 text-slate-600 sticky top-0">
+              <tr><th class="p-2 text-left">Tháng</th><th class="p-2 text-center">Số tuần</th><th class="p-2 text-left">Các tuần thuộc tháng</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${state.monthConfig.map(m => `
+                <tr>
+                  <td class="p-2 font-bold text-slate-800">${esc(m.name)}</td>
+                  <td class="p-2 text-center"><span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold">${m.weeks.length} tuần</span></td>
+                  <td class="p-2 text-slate-600">${m.weeks.map(w => getWeekMeta(w).label).join(', ')}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+
+  function populateWeekOptions(sem, selectedId) {
+    const sel = document.getElementById('admWeekId');
+    const list = ALL_WEEKS.filter(w => w.semester === sem);
+    sel.innerHTML = list.map(w => `<option value="${w.id}" ${w.id === selectedId ? 'selected' : ''}>${esc(w.label)}</option>`).join('');
+  }
+  populateWeekOptions(curCfg.semester, curCfg.weekId);
+
+  document.getElementById('admSemester').addEventListener('change', e => {
+    const sem = e.target.value;
+    const first = ALL_WEEKS.find(w => w.semester === sem);
+    populateWeekOptions(sem, first.id);
+  });
+
+  document.getElementById('admWeekId').addEventListener('change', e => {
+    const wid = e.target.value;
+    const ex = state.weekConfigs[wid];
+    if (ex) {
+      document.getElementById('admStartDate').value = ex.startDate || '';
+      document.getElementById('admEndDate').value = ex.endDate || '';
+      document.getElementById('admDutyClass').value = ex.dutyClass || '10A1';
+      document.getElementById('admLockWeek').checked = Boolean(ex.locked);
+    }
+  });
+
+  document.getElementById('admDutyClass').addEventListener('change', e => {
+    const info = getClassInfo(e.target.value);
+    document.getElementById('admDutyPreview').querySelector('div').innerHTML =
+      `GVCN được cấp quyền trực tuần: <strong>${esc(info.gvcn)}</strong> (<span class="font-mono">${esc(info.email)}</span>)`;
+  });
+
+  document.getElementById('declareWeekForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const wid = document.getElementById('admWeekId').value;
+    const sem = document.getElementById('admSemester').value;
+    const startDate = document.getElementById('admStartDate').value;
+    const endDate = document.getElementById('admEndDate').value;
+    const dutyClass = document.getElementById('admDutyClass').value;
+    const locked = document.getElementById('admLockWeek').checked;
+    const extraEmails = Array.from(document.querySelectorAll('input[name="extraGvcn"]:checked')).map(x => x.value.toLowerCase());
+
+    state.schoolYear = document.getElementById('admSchoolYear').value;
+    state.activeWeekId = wid;
+    adminViewWeekId = wid;
+    state.weekConfigs[wid] = { weekId: wid, semester: sem, startDate, endDate, dutyClass, extraEmails, locked };
+    saveState();
+    renderApp();
+    showToast(`Đã khai báo ${getWeekMeta(wid).label} — Lớp trực tuần ${dutyClass}!`, 'success');
+  });
+
+  document.getElementById('btnCloseActiveWeek').addEventListener('click', () => {
+    state.activeWeekId = null;
+    saveState();
+    renderApp();
+    showToast('Đã đóng tuần hiện tại. GVCN tạm thời không thể nhập liệu cho tới khi khai báo tuần mới.', 'warn');
+  });
+
+  document.getElementById('btnSaveCloudUrl').addEventListener('click', () => {
+    state.cloudUrl = document.getElementById('admCloudUrl').value.trim();
+    saveState();
+    renderHeader();
+    showToast('Đã lưu URL đồng bộ Google Apps Script!', 'success');
+  });
+  document.getElementById('btnPushCloud').addEventListener('click', pushToCloud);
+  document.getElementById('btnPullCloud').addEventListener('click', pullFromCloud);
+
+  document.getElementById('btnExportJson').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `sao-luu-thi-dua-thpt-nguyendu-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    showToast('Đã tải tệp sao lưu JSON!', 'success');
+  });
+
+  document.getElementById('inputImportJson').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const imported = JSON.parse(reader.result);
+        state = Object.assign(createInitialState(), imported);
+        saveState();
+        renderApp();
+        showToast('Khôi phục dữ liệu từ JSON thành công!', 'success');
+      } catch (err) {
+        showToast('Tệp JSON không hợp lệ.', 'error');
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  document.getElementById('btnResetDemo').addEventListener('click', () => {
+    openModal('Xóa dữ liệu thử nghiệm', '<p>Bạn có chắc chắn muốn xóa toàn bộ bản ghi vi phạm và điểm học tập thử nghiệm để bắt đầu mới?</p>', [
+      { label: 'Hủy', cls: 'px-4 py-2 rounded-lg text-xs font-bold bg-slate-200 text-slate-700' },
+      {
+        label: 'Xóa ngay', cls: 'px-4 py-2 rounded-lg text-xs font-bold bg-red-600 text-white',
+        onClick: () => {
+          state.violations = [];
+          state.academics = {};
+          state.doanScores = { HK1: {}, HK2: {} };
+          saveState();
+          renderApp();
+          showToast('Đã xóa dữ liệu thử nghiệm.', 'info');
+        }
+      }
+    ]);
+  });
+
+  main.querySelectorAll('button[data-reset-email]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const em = btn.dataset.resetEmail;
+      delete state.passwords[em];
+      saveState();
+      renderApp();
+      showToast(`Đã cấp lại mật khẩu mặc định (${DEFAULT_PASSWORD}) cho ${em}`, 'success');
+    });
+  });
+}
+
+/* ======================== VIEW: MODULE 1A - CONDUCT TRACKING ======================== */
+function renderConductView(main) {
+  const wid = getEffectiveWeekId();
+  const cfg = state.weekConfigs[wid] || { weekId: wid, semester: getWeekMeta(wid).semester, startDate: '2026-12-21', endDate: '2026-12-26', dutyClass: '11A7' };
+  const weekDays = getWeekDaysMonToSat(cfg.startDate || '2026-12-21');
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const defaultDate = weekDays.some(d => d.iso === todayIso) ? todayIso : (weekDays[0] ? weekDays[0].iso : '2026-12-21');
+  const weekViols = state.violations.filter(v => v.weekId === wid).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const adminWeekPicker = currentUser.role === 'ADMIN' ? `
+    <div class="flex items-center gap-2">
+      <label class="text-xs font-bold text-slate-600">Chọn tuần:</label>
+      <select id="conductWeekSelect" class="text-xs font-bold border border-blue-300 rounded-lg px-2.5 py-1.5 bg-blue-50 text-blue-900">
+        ${ALL_WEEKS.map(w => `<option value="${w.id}" ${w.id === wid ? 'selected' : ''}>${esc(w.label)} (${w.semester === 'HK1' ? 'HKI' : 'HKII'})</option>`).join('')}
+      </select>
+    </div>` : `<span class="px-3 py-1 rounded-full bg-blue-100 text-blue-900 text-xs font-bold">${esc(getWeekMeta(wid).label)} (Chỉ xem tuần hiện tại)</span>`;
+
+  main.innerHTML = `
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
+        <div>
+          <h2 class="text-base font-extrabold text-blue-950 flex items-center gap-2">
+            <i data-lucide="clipboard-list" class="w-5 h-5 text-orange-500"></i> Theo dõi Nền nếp Học sinh Hàng ngày (Thứ 2 – Thứ 7)
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">Chọn tên học sinh và lỗi vi phạm theo buổi Sáng/Chiều (trừ Chủ nhật). Điểm tự động liên thông sang Đánh giá Thi đua Tuần.</p>
+        </div>
+        ${adminWeekPicker}
+      </div>
+
+      <form id="violationForm" class="mt-4 space-y-4">
+        <!-- Quick Day Buttons Mon-Sat -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">Chọn ngày vi phạm (Thứ 2 → Thứ 7, không chọn Chủ nhật)</label>
+            <div class="flex flex-wrap gap-1.5 mb-2">
+              ${weekDays.map(d => `
+                <button type="button" data-quick-date="${d.iso}" class="quick-day-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${d.iso === defaultDate ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-blue-50'}">
+                  ${d.short}
+                </button>`).join('')}
+            </div>
+            <input id="vDate" type="date" value="${defaultDate}" required class="w-full sm:w-56 text-xs border border-slate-300 rounded-xl px-3 py-2" />
+            <span id="vSundayWarn" class="hidden ml-2 text-xs font-bold text-red-600">Không ghi nhận ngày Chủ nhật!</span>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">Buổi</label>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="cursor-pointer">
+                <input type="radio" name="vSession" value="Sáng" checked class="peer hidden" />
+                <div class="py-2 text-center rounded-xl border border-slate-300 text-xs font-bold peer-checked:bg-orange-500 peer-checked:text-white peer-checked:border-orange-500">Buổi Sáng</div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="vSession" value="Chiều" class="peer hidden" />
+                <div class="py-2 text-center rounded-xl border border-slate-300 text-xs font-bold peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600">Buổi Chiều</div>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">1. Chọn Lớp</label>
+            <select id="vClass" class="w-full text-sm font-bold border border-slate-300 rounded-xl px-3 py-2.5 bg-white">
+              ${CLASSES_INFO.map(c => `<option value="${c.cls}">${c.cls} (${c.size} HS — ${esc(c.gvcn)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-bold text-slate-600 mb-1">2. Chọn Học sinh (Tìm nhanh hoặc chọn trong danh sách lớp)</label>
+            <div class="flex gap-2">
+              <input id="vStudentSearch" type="text" placeholder="Gõ tên để lọc nhanh..." class="w-40 sm:w-52 text-xs border border-slate-300 rounded-xl px-3 py-2" />
+              <select id="vStudent" required class="flex-1 text-sm font-semibold border border-slate-300 rounded-xl px-3 py-2 bg-white"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">3. Nhóm lỗi vi phạm (8 nhóm quy chế)</label>
+            <select id="vCategory" class="w-full text-sm font-semibold border border-slate-300 rounded-xl px-3 py-2.5 bg-white">
+              ${DISCIPLINE_CATEGORIES.map(c => `<option value="${c.key}">${esc(c.fullLabel)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">4. Lỗi vi phạm cụ thể</label>
+            <select id="vItem" class="w-full text-sm font-semibold border border-slate-300 rounded-xl px-3 py-2.5 bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Ghi chú (tùy chọn)</label>
+            <input id="vNote" type="text" placeholder="VD: Quên phù hiệu, có giấy viện..." class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div id="vPointBadge" class="text-xs font-bold text-red-600 bg-red-50 border border-red-200 px-3 py-1.5 rounded-lg"></div>
+          <button type="submit" class="px-5 py-2.5 rounded-xl nd-gradient text-white text-xs font-bold shadow hover:opacity-95 flex items-center gap-1.5">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i> Ghi nhận vi phạm &amp; Trừ điểm tự động
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Violations Log Table -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h3 class="text-sm font-extrabold text-slate-800">Danh sách vi phạm đã ghi nhận trong ${esc(getWeekMeta(wid).label)} (${weekViols.length} lượt)</h3>
+        <select id="filterViolClass" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5">
+          <option value="">Tất cả 26 lớp</option>
+          ${CLASSES_INFO.map(c => `<option value="${c.cls}">Lớp ${c.cls}</option>`).join('')}
+        </select>
+      </div>
+      <div class="overflow-x-auto scrollbar-thin border border-slate-200 rounded-xl">
+        <table class="w-full text-xs">
+          <thead class="bg-slate-50 text-slate-600">
+            <tr>
+              <th class="p-2.5 text-center">STT</th>
+              <th class="p-2.5 text-left">Ngày / Buổi</th>
+              <th class="p-2.5 text-center">Lớp</th>
+              <th class="p-2.5 text-left">Họ và tên HS</th>
+              <th class="p-2.5 text-left">Lỗi vi phạm</th>
+              <th class="p-2.5 text-center">Trừ điểm</th>
+              <th class="p-2.5 text-left">Ghi chú</th>
+              <th class="p-2.5 text-center">Xóa</th>
+            </tr>
+          </thead>
+          <tbody id="violTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  if (currentUser.role === 'ADMIN') {
+    document.getElementById('conductWeekSelect').addEventListener('change', e => {
+      adminViewWeekId = e.target.value;
+      renderApp();
+    });
+  }
+
+  function populateStudents() {
+    const cls = document.getElementById('vClass').value;
+    const kw = document.getElementById('vStudentSearch').value.trim().toLowerCase();
+    const list = (STUDENTS_BY_CLASS[cls] || []).filter(n => !kw || n.toLowerCase().includes(kw));
+    const sel = document.getElementById('vStudent');
+    sel.innerHTML = list.length
+      ? list.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')
+      : '<option value="">Không tìm thấy học sinh</option>';
+  }
+
+  function populateItems() {
+    const catKey = document.getElementById('vCategory').value;
+    const cat = DISCIPLINE_CATEGORIES.find(c => c.key === catKey) || DISCIPLINE_CATEGORIES[0];
+    const sel = document.getElementById('vItem');
+    sel.innerHTML = cat.items.map((it, idx) => `<option value="${idx}">${esc(it.name)} (${it.points > 0 ? '-' + it.points + 'đ' : '0đ'})</option>`).join('');
+    updatePointBadge();
+  }
+
+  function updatePointBadge() {
+    const cat = DISCIPLINE_CATEGORIES.find(c => c.key === document.getElementById('vCategory').value);
+    const it = cat.items[Number(document.getElementById('vItem').value || 0)];
+    document.getElementById('vPointBadge').textContent = it.points > 0
+      ? `Mức trừ: -${it.points} điểm vào mục "${cat.shortLabel}" (Quỹ ${cat.maxPoints}đ)`
+      : `Không trừ điểm (0đ) — vẫn lưu lịch sử theo dõi`;
+  }
+
+  function renderViolRows(clsFilter = '') {
+    const filtered = weekViols.filter(v => !clsFilter || v.cls === clsFilter);
+    const tb = document.getElementById('violTableBody');
+    if (!filtered.length) {
+      tb.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-400">Chưa có vi phạm nào được ghi nhận.</td></tr>';
+      return;
+    }
+    tb.innerHTML = filtered.map((v, i) => `
+      <tr class="hover:bg-slate-50">
+        <td class="p-2.5 text-center text-slate-500">${i + 1}</td>
+        <td class="p-2.5 whitespace-nowrap">${getDayOfWeekVN(v.date)}, ${formatDateVN(v.date)} <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold">${esc(v.session)}</span></td>
+        <td class="p-2.5 text-center font-bold text-blue-800">${esc(v.cls)}</td>
+        <td class="p-2.5 font-semibold text-slate-800">${esc(v.studentName)}</td>
+        <td class="p-2.5 text-slate-700">${esc(v.violationName)}</td>
+        <td class="p-2.5 text-center font-bold ${v.points > 0 ? 'text-red-600' : 'text-emerald-600'}">${v.points > 0 ? '-' + v.points : '0'}</td>
+        <td class="p-2.5 text-slate-500">${esc(v.note || '')}</td>
+        <td class="p-2.5 text-center">
+          <button data-del-viol="${v.id}" class="p-1 rounded-lg text-red-500 hover:bg-red-50" title="Xóa bản ghi">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </td>
+      </tr>`).join('');
+    tb.querySelectorAll('button[data-del-viol]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.violations = state.violations.filter(x => x.id !== btn.dataset.delViol);
+        saveState();
+        renderApp();
+        showToast('Đã xóa bản ghi vi phạm và cập nhật lại điểm.', 'info');
+      });
+    });
+    lucide.createIcons();
+  }
+
+  populateStudents();
+  populateItems();
+  renderViolRows();
+
+  document.getElementById('vClass').addEventListener('change', () => {
+    document.getElementById('vStudentSearch').value = '';
+    populateStudents();
+  });
+  document.getElementById('vStudentSearch').addEventListener('input', populateStudents);
+  document.getElementById('vCategory').addEventListener('change', populateItems);
+  document.getElementById('vItem').addEventListener('change', updatePointBadge);
+  document.getElementById('filterViolClass').addEventListener('change', e => renderViolRows(e.target.value));
+
+  main.querySelectorAll('.quick-day-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('vDate').value = btn.dataset.quickDate;
+      document.getElementById('vSundayWarn').classList.add('hidden');
+      main.querySelectorAll('.quick-day-btn').forEach(b => {
+        b.className = 'quick-day-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border bg-slate-50 text-slate-700 border-slate-200 hover:bg-blue-50';
+      });
+      btn.className = 'quick-day-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border bg-blue-600 text-white border-blue-600';
+    });
+  });
+
+  document.getElementById('vDate').addEventListener('change', e => {
+    document.getElementById('vSundayWarn').classList.toggle('hidden', !isSunday(e.target.value));
+  });
+
+  document.getElementById('violationForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const date = document.getElementById('vDate').value;
+    if (isSunday(date)) {
+      document.getElementById('vSundayWarn').classList.remove('hidden');
+      showToast('Không thể ghi nhận vi phạm vào ngày Chủ nhật!', 'error');
+      return;
+    }
+    const studentName = document.getElementById('vStudent').value;
+    if (!studentName) {
+      showToast('Vui lòng chọn học sinh vi phạm.', 'warn');
+      return;
+    }
+    const cls = document.getElementById('vClass').value;
+    const session = document.querySelector('input[name="vSession"]:checked').value;
+    const catKey = document.getElementById('vCategory').value;
+    const cat = DISCIPLINE_CATEGORIES.find(c => c.key === catKey);
+    const it = cat.items[Number(document.getElementById('vItem').value || 0)];
+    const note = document.getElementById('vNote').value.trim();
+
+    state.violations.push({
+      id: 'V_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      weekId: wid, date, session, cls, studentName, catKey,
+      violationName: it.name, points: it.points, note,
+      createdBy: currentUser.name, createdAt: new Date().toISOString()
+    });
+    saveState();
+    renderApp();
+    showToast(`Đã ghi nhận: ${studentName} (${cls}) — ${it.name}`, 'success');
+  });
+}
+
+/* ======================== VIEW: MODULE 1B - ACADEMIC TRACKING (SO DAU BAI) ======================== */
+function renderAcademicView(main) {
+  const wid = getEffectiveWeekId();
+  const weekAcad = state.academics[wid] || {};
+
+  const adminWeekPicker = currentUser.role === 'ADMIN' ? `
+    <div class="flex items-center gap-2">
+      <label class="text-xs font-bold text-slate-600">Chọn tuần:</label>
+      <select id="acadWeekSelect" class="text-xs font-bold border border-blue-300 rounded-lg px-2.5 py-1.5 bg-blue-50 text-blue-900">
+        ${ALL_WEEKS.map(w => `<option value="${w.id}" ${w.id === wid ? 'selected' : ''}>${esc(w.label)} (${w.semester === 'HK1' ? 'HKI' : 'HKII'})</option>`).join('')}
+      </select>
+    </div>` : `<span class="px-3 py-1 rounded-full bg-blue-100 text-blue-900 text-xs font-bold">${esc(getWeekMeta(wid).label)}</span>`;
+
+  main.innerHTML = `
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
+        <div>
+          <h2 class="text-base font-extrabold text-blue-950 flex items-center gap-2">
+            <i data-lucide="book-open-check" class="w-5 h-5 text-blue-600"></i> Theo dõi Học tập Hàng tuần (Thống kê Sổ đầu bài)
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">Quy đổi chuẩn: Tốt = 5đ, Khá = 3đ, TB = 0đ, Yếu = -2đ · Tỉ lệ = ROUND(Tổng/Số giờ, 1) · Tổng điểm = Tỉ lệ × 30 (Tối đa 150đ).</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          ${adminWeekPicker}
+          <button id="btnQuickFillGood" class="px-3 py-1.5 rounded-lg bg-orange-100 text-orange-800 hover:bg-orange-200 text-xs font-bold">Điền nhanh 100% Tiết Tốt</button>
+          <button id="btnSaveAcademics" class="px-4 py-1.5 rounded-lg nd-gradient text-white text-xs font-bold shadow hover:opacity-95">Lưu Sổ đầu bài</button>
+        </div>
+      </div>
+
+      <div class="mt-4 overflow-x-auto scrollbar-thin border border-slate-200 rounded-xl">
+        <table class="w-full text-xs">
+          <thead class="bg-blue-950 text-white">
+            <tr>
+              <th class="p-2.5 text-center">Lớp</th>
+              <th class="p-2.5 text-left">GVCN</th>
+              <th class="p-2.5 text-center">Tốt (5đ)</th>
+              <th class="p-2.5 text-center">Khá (3đ)</th>
+              <th class="p-2.5 text-center">TB (0đ)</th>
+              <th class="p-2.5 text-center">Yếu (-2đ)</th>
+              <th class="p-2.5 text-center">Số giờ/tuần</th>
+              <th class="p-2.5 text-center">Không nộp SĐB<br/><span class="font-normal text-[10px]">(-5 HT, -5 NN)</span></th>
+              <th class="p-2.5 text-center">Tỉ lệ</th>
+              <th class="p-2.5 text-center">Tổng điểm HT</th>
+            </tr>
+          </thead>
+          <tbody id="acadTableBody" class="divide-y divide-slate-100">
+            ${CLASSES_INFO.map(ci => {
+              const a = weekAcad[ci.cls] || { tot: ci.defaultPeriods, kha: 0, tb: 0, yeu: 0, totalPeriods: ci.defaultPeriods, noBook: false };
+              const ratio = Math.round(((a.tot * 5 + a.kha * 3 - a.yeu * 2) / Math.max(1, a.totalPeriods)) * 10) / 10;
+              const score = Math.max(0, Math.round((ratio * 30 - (a.noBook ? 5 : 0)) * 10) / 10);
+              return `
+                <tr data-cls="${ci.cls}" class="hover:bg-blue-50/40">
+                  <td class="p-2 text-center font-bold text-blue-900">${ci.cls}</td>
+                  <td class="p-2 whitespace-nowrap text-slate-600">${esc(ci.gvcn)}</td>
+                  <td class="p-1.5 text-center"><input type="number" min="0" max="40" data-f="tot" value="${a.tot}" class="acad-inp w-14 text-center border border-slate-300 rounded-lg py-1 font-semibold" /></td>
+                  <td class="p-1.5 text-center"><input type="number" min="0" max="40" data-f="kha" value="${a.kha}" class="acad-inp w-14 text-center border border-slate-300 rounded-lg py-1" /></td>
+                  <td class="p-1.5 text-center"><input type="number" min="0" max="40" data-f="tb" value="${a.tb}" class="acad-inp w-14 text-center border border-slate-300 rounded-lg py-1" /></td>
+                  <td class="p-1.5 text-center"><input type="number" min="0" max="40" data-f="yeu" value="${a.yeu}" class="acad-inp w-14 text-center border border-slate-300 rounded-lg py-1 text-red-600" /></td>
+                  <td class="p-1.5 text-center"><input type="number" min="1" max="40" data-f="totalPeriods" value="${a.totalPeriods}" class="acad-inp w-14 text-center border border-slate-300 rounded-lg py-1 bg-slate-50" /></td>
+                  <td class="p-1.5 text-center"><input type="checkbox" data-f="noBook" ${a.noBook ? 'checked' : ''} class="acad-inp rounded text-red-600 w-4 h-4" /></td>
+                  <td class="p-2 text-center font-bold text-slate-700 acad-ratio">${ratio.toFixed(1)}</td>
+                  <td class="p-2 text-center font-extrabold text-blue-700 acad-score">${score}</td>
+                </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  if (currentUser.role === 'ADMIN') {
+    document.getElementById('acadWeekSelect').addEventListener('change', e => {
+      adminViewWeekId = e.target.value;
+      renderApp();
+    });
+  }
+
+  function recalcRow(tr) {
+    const tot = Number(tr.querySelector('[data-f="tot"]').value || 0);
+    const kha = Number(tr.querySelector('[data-f="kha"]').value || 0);
+    const tb = Number(tr.querySelector('[data-f="tb"]').value || 0);
+    const yeu = Number(tr.querySelector('[data-f="yeu"]').value || 0);
+    const tp = Math.max(1, Number(tr.querySelector('[data-f="totalPeriods"]').value || 29));
+    const nb = tr.querySelector('[data-f="noBook"]').checked;
+    const ratio = Math.round(((tot * 5 + kha * 3 + tb * 0 - yeu * 2) / tp) * 10) / 10;
+    const score = Math.max(0, Math.round((ratio * 30 - (nb ? 5 : 0)) * 10) / 10);
+    tr.querySelector('.acad-ratio').textContent = ratio.toFixed(1);
+    tr.querySelector('.acad-score').textContent = score;
+  }
+
+  main.querySelectorAll('.acad-inp').forEach(inp => {
+    inp.addEventListener('input', () => recalcRow(inp.closest('tr')));
+    inp.addEventListener('change', () => recalcRow(inp.closest('tr')));
+  });
+
+  document.getElementById('btnQuickFillGood').addEventListener('click', () => {
+    main.querySelectorAll('#acadTableBody tr').forEach(tr => {
+      const tp = Number(tr.querySelector('[data-f="totalPeriods"]').value || 29);
+      tr.querySelector('[data-f="tot"]').value = tp;
+      tr.querySelector('[data-f="kha"]').value = 0;
+      tr.querySelector('[data-f="tb"]').value = 0;
+      tr.querySelector('[data-f="yeu"]').value = 0;
+      tr.querySelector('[data-f="noBook"]').checked = false;
+      recalcRow(tr);
+    });
+    showToast('Đã điền nhanh 100% tiết Tốt cho 26 lớp. Nhấn "Lưu Sổ đầu bài" để cập nhật.', 'info');
+  });
+
+  document.getElementById('btnSaveAcademics').addEventListener('click', () => {
+    state.academics[wid] = state.academics[wid] || {};
+    main.querySelectorAll('#acadTableBody tr').forEach(tr => {
+      const cls = tr.dataset.cls;
+      state.academics[wid][cls] = {
+        tot: Number(tr.querySelector('[data-f="tot"]').value || 0),
+        kha: Number(tr.querySelector('[data-f="kha"]').value || 0),
+        tb: Number(tr.querySelector('[data-f="tb"]').value || 0),
+        yeu: Number(tr.querySelector('[data-f="yeu"]').value || 0),
+        totalPeriods: Math.max(1, Number(tr.querySelector('[data-f="totalPeriods"]').value || 29)),
+        noBook: tr.querySelector('[data-f="noBook"]').checked,
+        updatedBy: currentUser.name,
+        updatedAt: new Date().toISOString()
+      };
+    });
+    saveState();
+    showToast(`Đã lưu thống kê Sổ đầu bài ${getWeekMeta(wid).label} & liên thông sang Thi đua Tuần!`, 'success');
+  });
+}
+
+/* ======================== VIEW: MODULE 2 - WEEKLY EVALUATION ======================== */
+function renderWeeklyEvalView(main) {
+  const wid = getEffectiveWeekId();
+  const cfg = state.weekConfigs[wid] || { weekId: wid, semester: getWeekMeta(wid).semester, startDate: '', endDate: '', dutyClass: '' };
+  const evalData = computeWeekEvaluation(wid);
+  const top1 = [...evalData.rows].sort((a, b) => a.totalRank - b.totalRank)[0];
+  const totalViols = evalData.violations.length;
+  const avgScore = (evalData.rows.reduce((s, r) => s + r.totalScore, 0) / evalData.rows.length).toFixed(1);
+
+  const weekPicker = currentUser.role !== 'GVCN' ? `
+    <select id="weeklyEvalSelect" class="text-xs font-bold border border-blue-300 rounded-lg px-2.5 py-1.5 bg-blue-50 text-blue-900">
+      ${ALL_WEEKS.map(w => `<option value="${w.id}" ${w.id === wid ? 'selected' : ''}>${esc(w.label)} (${w.semester === 'HK1' ? 'HKI' : 'HKII'})</option>`).join('')}
+    </select>` : `<span class="px-3 py-1 rounded-full bg-blue-100 text-blue-900 text-xs font-bold">${esc(getWeekMeta(wid).label)} (Chỉ xem tuần hiện tại)</span>`;
+
+  const subtitle = `${getWeekMeta(wid).label} (${cfg.semester === 'HK1' ? 'HKI' : 'HKII'}${cfg.startDate ? ', từ ' + formatDateVN(cfg.startDate) + ' đến ' + formatDateVN(cfg.endDate) : ''}) · Lớp trực tuần: ${cfg.dutyClass || 'Chưa phân công'}`;
+
+  main.innerHTML = `
+    <!-- Summary KPI Cards -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+        <div class="text-[11px] font-bold text-slate-500 uppercase">Dẫn đầu tuần</div>
+        <div class="text-xl font-extrabold text-blue-700 mt-1">${esc(top1.cls)} <span class="text-xs font-bold text-orange-500">(${top1.totalScore}đ)</span></div>
+        <div class="text-[11px] text-slate-500 mt-0.5">GVCN: ${esc(top1.gvcn)}</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+        <div class="text-[11px] font-bold text-slate-500 uppercase">Điểm TB toàn trường</div>
+        <div class="text-xl font-extrabold text-slate-800 mt-1">${avgScore} <span class="text-xs font-normal text-slate-400">/ 250đ</span></div>
+        <div class="text-[11px] text-slate-500 mt-0.5">26 tập thể lớp</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+        <div class="text-[11px] font-bold text-slate-500 uppercase">Tổng lượt vi phạm</div>
+        <div class="text-xl font-extrabold ${totalViols > 0 ? 'text-red-600' : 'text-emerald-600'} mt-1">${totalViols} lượt</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Đã liên thông trừ điểm tự động</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+        <div class="text-[11px] font-bold text-slate-500 uppercase">Lớp trực tuần</div>
+        <div class="text-xl font-extrabold text-orange-600 mt-1">${esc(cfg.dutyClass || '—')}</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">${esc(cfg.dutyClass ? getClassInfo(cfg.dutyClass).gvcn : 'Chưa khai báo')}</div>
+      </div>
+    </div>
+
+    <!-- Main Weekly Evaluation Table -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
+        <div>
+          <h2 class="text-base font-extrabold text-blue-950 flex items-center gap-2">
+            <i data-lucide="trophy" class="w-5 h-5 text-orange-500"></i> Bảng Tổng hợp Đánh giá Thi đua Tuần
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">${esc(subtitle)}</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          ${weekPicker}
+          <button id="btnExportWeekExcel" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Xuất Excel (.xlsx)
+          </button>
+          <button id="btnPrintWeek" class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-1">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i> In / PDF
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-4 overflow-x-auto scrollbar-thin border border-slate-200 rounded-xl">
+        <table class="w-full text-[11px] table-sticky">
+          <thead>
+            <tr class="bg-blue-950 text-white text-center">
+              <th rowspan="2" class="p-2 border-r border-blue-800">Lớp</th>
+              <th colspan="6" class="p-1.5 border-r border-blue-800 bg-blue-900">XẾP LOẠI GIỜ HỌC (150đ)</th>
+              <th colspan="10" class="p-1.5 border-r border-blue-800 bg-orange-700">XẾP LOẠI NỀ NẾP (100đ)</th>
+              <th rowspan="2" class="p-2 bg-emerald-800">Tổng Tuần<br/>(250đ)</th>
+              <th rowspan="2" class="p-2 bg-emerald-900">Xếp thứ</th>
+            </tr>
+            <tr class="bg-slate-100 text-slate-700 text-center text-[10px]">
+              <th class="p-1.5">Tốt</th><th class="p-1.5">Khá</th><th class="p-1.5">TB</th><th class="p-1.5">Yếu</th>
+              <th class="p-1.5 font-bold text-blue-800">Tổng HT</th><th class="p-1.5 border-r border-slate-300">Thứ HT</th>
+              <th class="p-1.5">Muộn<br/>(15)</th><th class="p-1.5">GT<br/>(10)</th><th class="p-1.5">Vắng<br/>(10)</th>
+              <th class="p-1.5">PKL<br/>(10)</th><th class="p-1.5">T.Phục<br/>(20)</th><th class="p-1.5">V.Sinh<br/>(15)</th>
+              <th class="p-1.5">ĐN/SDĐT<br/>(10)</th><th class="p-1.5">Đ.Quạt<br/>(10)</th>
+              <th class="p-1.5 font-bold text-orange-800">Tổng NN</th><th class="p-1.5 border-r border-slate-300">Thứ NN</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-center">
+            ${evalData.rows.map(r => {
+              const highlightOwn = currentUser.role === 'GVCN' && currentUser.cls === r.cls ? 'bg-amber-50/70' : '';
+              return `
+                <tr class="hover:bg-blue-50/40 ${highlightOwn}">
+                  <td class="p-2 font-extrabold text-blue-900 border-r border-slate-200">${r.cls}</td>
+                  <td class="p-1.5">${r.tot}</td><td class="p-1.5">${r.kha}</td><td class="p-1.5">${r.tb}</td><td class="p-1.5">${r.yeu}</td>
+                  <td class="p-1.5 font-bold text-blue-800">${r.acadScore}</td>
+                  <td class="p-1.5 border-r border-slate-200 font-semibold">${r.acadRank}</td>
+                  <td class="p-1.5 ${r.catScores.muon < 15 ? 'text-red-600 font-bold' : ''}">${r.catScores.muon}</td>
+                  <td class="p-1.5 ${r.catScores.giaothong < 10 ? 'text-red-600 font-bold' : ''}">${r.catScores.giaothong}</td>
+                  <td class="p-1.5 ${r.catScores.vang < 10 ? 'text-red-600 font-bold' : ''}">${r.catScores.vang}</td>
+                  <td class="p-1.5 ${r.catScores.pkl < 10 ? 'text-red-600 font-bold' : ''}">${r.catScores.pkl}</td>
+                  <td class="p-1.5 ${r.catScores.trangphuc < 20 ? 'text-red-600 font-bold' : ''}">${r.catScores.trangphuc}</td>
+                  <td class="p-1.5 ${r.catScores.vesinh < 15 ? 'text-red-600 font-bold' : ''}">${r.catScores.vesinh}</td>
+                  <td class="p-1.5 ${r.catScores.nghiemtrong < 10 ? 'text-red-600 font-bold' : ''}">${r.catScores.nghiemtrong}</td>
+                  <td class="p-1.5 ${r.catScores.dienquat < 10 ? 'text-red-600 font-bold' : ''}">${r.catScores.dienquat}</td>
+                  <td class="p-1.5 font-bold text-orange-700">${r.discScore}</td>
+                  <td class="p-1.5 border-r border-slate-200 font-semibold">${r.discRank}</td>
+                  <td class="p-1.5 font-extrabold text-emerald-800 bg-emerald-50/50">${r.totalScore}</td>
+                  <td class="p-1.5 font-extrabold ${r.totalRank <= 3 ? 'text-orange-600' : 'text-slate-700'}">#${r.totalRank}</td>
+                </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Chart + Violation Appendix -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <h3 class="text-sm font-extrabold text-slate-800 mb-3">Biểu đồ Tổng điểm Thi đua 26 lớp (${esc(getWeekMeta(wid).label)})</h3>
+        <div class="relative h-72"><canvas id="weeklyChart"></canvas></div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <h3 class="text-sm font-extrabold text-slate-800 mb-3">Phụ lục Thống kê Lỗi vi phạm HS theo lớp (${evalData.violations.length} lượt)</h3>
+        <div class="max-h-72 overflow-y-auto scrollbar-thin border border-slate-200 rounded-xl">
+          ${renderAppendixTableHtml(evalData.violations)}
+        </div>
+      </div>
+    </div>
+  `;
+
+  if (currentUser.role !== 'GVCN') {
+    document.getElementById('weeklyEvalSelect').addEventListener('change', e => {
+      adminViewWeekId = e.target.value;
+      renderApp();
+    });
+  }
+
+  document.getElementById('btnExportWeekExcel').addEventListener('click', () => {
+    exportExcelReport(`Kết quả thi đua ${getWeekMeta(wid).label}`, subtitle, 'week', evalData);
+  });
+  document.getElementById('btnPrintWeek').addEventListener('click', () => {
+    printReport(`Kết quả thi đua ${getWeekMeta(wid).label}`, subtitle, 'week', evalData);
+  });
+
+  // Render Chart
+  const ctx = document.getElementById('weeklyChart');
+  if (ctx && typeof Chart !== 'undefined') {
+    weeklyChartInstance = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: evalData.rows.map(r => r.cls),
+        datasets: [
+          { label: 'Học tập (150đ)', data: evalData.rows.map(r => r.acadScore), backgroundColor: '#0b5ed7', borderRadius: 3 },
+          { label: 'Nề nếp (100đ)', data: evalData.rows.map(r => r.discScore), backgroundColor: '#f97316', borderRadius: 3 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { x: { stacked: true, ticks: { font: { size: 10 } } }, y: { stacked: true, max: 250 } },
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+      }
+    });
+  }
+}
+
+function renderAppendixTableHtml(violations) {
+  const sorted = [...(violations || [])].sort((a, b) => a.cls.localeCompare(b.cls) || a.date.localeCompare(b.date));
+  if (!sorted.length) {
+    return '<div class="p-6 text-center text-xs text-slate-400">Không có học sinh vi phạm trong giai đoạn này.</div>';
+  }
+  return `
+    <table class="w-full text-xs">
+      <thead class="bg-slate-50 text-slate-600 sticky top-0">
+        <tr><th class="p-2 text-center">Lớp</th><th class="p-2 text-left">Học sinh</th><th class="p-2 text-left">Ngày / Buổi</th><th class="p-2 text-left">Lỗi vi phạm</th><th class="p-2 text-center">Trừ</th></tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        ${sorted.map(v => `
+          <tr>
+            <td class="p-2 text-center font-bold text-blue-800">${esc(v.cls)}</td>
+            <td class="p-2 font-semibold">${esc(v.studentName)}</td>
+            <td class="p-2 whitespace-nowrap text-slate-500">${formatDateVN(v.date)} (${esc(v.session)})</td>
+            <td class="p-2 text-slate-700">${esc(v.violationName)}</td>
+            <td class="p-2 text-center font-bold text-red-600">-${v.points}</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+/* ======================== VIEW: MODULE 3 - MONTH / RANGE / HK1 / HK2 / FULL YEAR ======================== */
+function renderReportsView(main) {
+  main.innerHTML = `
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-center gap-2 pb-3 border-b border-slate-100">
+        ${[
+          { id: 'month', label: 'Theo Tháng (9 tháng)' },
+          { id: 'range', label: 'Từ ngày đến ngày' },
+          { id: 'hk1', label: 'Học kỳ I (T1–T18 + DP)' },
+          { id: 'hk2', label: 'Học kỳ II (T19–T35 + DP)' },
+          { id: 'year', label: 'Cả năm (HKII hệ số 2)' }
+        ].map(st => `
+          <button data-subtab="${st.id}" class="subtab-btn ${reportSubTab === st.id ? 'active' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'} px-3.5 py-2 rounded-xl border text-xs font-semibold transition">
+            ${st.label}
+          </button>`).join('')}
+      </div>
+      <div id="reportSubContent"></div>
+    </div>
+  `;
+
+  main.querySelectorAll('button[data-subtab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      reportSubTab = btn.dataset.subtab;
+      renderApp();
+    });
+  });
+
+  const box = document.getElementById('reportSubContent');
+  let title = '', subtitle = '', mode = reportSubTab, dataObj = null;
+
+  if (reportSubTab === 'month') {
+    const mCfg = state.monthConfig[selectedMonthIdx] || state.monthConfig[0];
+    dataObj = computeMultiWeekEvaluation(mCfg.weeks, null);
+    title = `Kết quả thi đua ${mCfg.name} — Năm học ${state.schoolYear}`;
+    subtitle = `Gồm ${mCfg.weeks.length} tuần trọn vẹn (${mCfg.weeks.map(w => getWeekMeta(w).label).join(', ')}) · Đã tổng hợp ${dataObj.validWeeks.length} tuần có dữ liệu`;
+
+    box.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div class="flex items-center gap-2">
+          <label class="text-xs font-bold text-slate-600">Chọn Tháng (9 tháng/năm học):</label>
+          <select id="repMonthSelect" class="text-xs font-bold border border-blue-300 rounded-lg px-3 py-1.5 bg-blue-50 text-blue-900">
+            ${state.monthConfig.map((m, idx) => `<option value="${idx}" ${idx === selectedMonthIdx ? 'selected' : ''}>${esc(m.name)} (${m.weeks.length} tuần)</option>`).join('')}
+          </select>
+        </div>
+        ${renderExportButtonsHtml()}
+      </div>
+      <p class="text-xs text-slate-500 mb-3">${esc(subtitle)}</p>
+      ${renderSummaryTableHtml(dataObj.rows, false)}
+      <h4 class="text-sm font-extrabold text-slate-800 mt-5 mb-2">Phụ lục Thống kê Lỗi vi phạm HS theo lớp (${dataObj.violations.length} lượt)</h4>
+      <div class="max-h-72 overflow-y-auto scrollbar-thin border border-slate-200 rounded-xl">${renderAppendixTableHtml(dataObj.violations)}</div>
+    `;
+    document.getElementById('repMonthSelect').addEventListener('change', e => {
+      selectedMonthIdx = Number(e.target.value);
+      renderApp();
+    });
+  } else if (reportSubTab === 'range') {
+    dataObj = computeDateRangeEvaluation(rangeStart, rangeEnd);
+    title = `Kết quả thi đua Từ ${formatDateVN(rangeStart)} đến ${formatDateVN(rangeEnd)}`;
+    subtitle = `Năm học ${state.schoolYear} · Gồm ${dataObj.validWeeks.length} tuần trong khoảng ngày (${dataObj.validWeeks.map(w => getWeekMeta(w).label).join(', ') || 'Chưa có tuần khớp'})`;
+
+    box.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="text-xs font-bold text-slate-600">Từ ngày:</label>
+          <input id="repRangeStart" type="date" value="${rangeStart}" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5" />
+          <label class="text-xs font-bold text-slate-600">Đến ngày:</label>
+          <input id="repRangeEnd" type="date" value="${rangeEnd}" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5" />
+          <button id="btnApplyRange" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">Tổng hợp</button>
+        </div>
+        ${renderExportButtonsHtml()}
+      </div>
+      <p class="text-xs text-slate-500 mb-3">${esc(subtitle)}</p>
+      ${renderSummaryTableHtml(dataObj.rows, false)}
+      <h4 class="text-sm font-extrabold text-slate-800 mt-5 mb-2">Phụ lục Thống kê Lỗi vi phạm HS từ ${formatDateVN(rangeStart)} đến ${formatDateVN(rangeEnd)} (${dataObj.violations.length} lượt)</h4>
+      <div class="max-h-72 overflow-y-auto scrollbar-thin border border-slate-200 rounded-xl">${renderAppendixTableHtml(dataObj.violations)}</div>
+    `;
+    document.getElementById('btnApplyRange').addEventListener('click', () => {
+      rangeStart = document.getElementById('repRangeStart').value;
+      rangeEnd = document.getElementById('repRangeEnd').value;
+      renderApp();
+    });
+  } else if (reportSubTab === 'hk1' || reportSubTab === 'hk2') {
+    const semKey = reportSubTab === 'hk1' ? 'HK1' : 'HK2';
+    const semLabel = semKey === 'HK1' ? 'Học kỳ I (Tuần 1–18 + Dự phòng HKI)' : 'Học kỳ II (Tuần 19–35 + Dự phòng HKII)';
+    const semWeeks = ALL_WEEKS.filter(w => w.semester === semKey).map(w => w.id);
+    dataObj = computeMultiWeekEvaluation(semWeeks, semKey);
+    title = `Tổng kết Thi đua ${semKey === 'HK1' ? 'Học kỳ I' : 'Học kỳ II'} — Năm học ${state.schoolYear}`;
+    subtitle = `${semLabel} · Đã tổng hợp ${dataObj.validWeeks.length} tuần có dữ liệu + Điểm Hoạt động Đoàn`;
+
+    box.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h3 class="text-sm font-extrabold text-blue-950">${esc(title)}</h3>
+          <p class="text-xs text-slate-500">${esc(subtitle)}</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          ${currentUser.role === 'ADMIN' ? `<button id="btnEditDoan" class="px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold">Nhập điểm HĐ Đoàn ${semKey === 'HK1' ? 'HKI' : 'HKII'}</button>` : ''}
+          ${renderExportButtonsHtml()}
+        </div>
+      </div>
+      ${renderSummaryTableHtml(dataObj.rows, true)}
+      <h4 class="text-sm font-extrabold text-slate-800 mt-5 mb-2">Phụ lục Thống kê Lỗi vi phạm HS ${semKey === 'HK1' ? 'Học kỳ I' : 'Học kỳ II'} (${dataObj.violations.length} lượt)</h4>
+      <div class="max-h-72 overflow-y-auto scrollbar-thin border border-slate-200 rounded-xl">${renderAppendixTableHtml(dataObj.violations)}</div>
+    `;
+
+    const doanBtn = document.getElementById('btnEditDoan');
+    if (doanBtn) {
+      doanBtn.addEventListener('click', () => openDoanModal(semKey));
+    }
+  } else if (reportSubTab === 'year') {
+    dataObj = computeFullYearEvaluation();
+    title = `Tổng kết Thi đua Cả năm — Năm học ${state.schoolYear}`;
+    subtitle = `Công thức chuẩn: Học kỳ II nhân hệ số 2 (Tổng quy đổi = HKI + HKII × 2; Điểm TB = (HKI + 2×HKII)/3)`;
+
+    box.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h3 class="text-sm font-extrabold text-blue-950">${esc(title)}</h3>
+          <p class="text-xs text-slate-500">${esc(subtitle)}</p>
+        </div>
+        ${renderExportButtonsHtml()}
+      </div>
+      <div class="overflow-x-auto scrollbar-thin border border-slate-200 rounded-xl">
+        <table class="w-full text-xs">
+          <thead class="bg-blue-950 text-white text-center">
+            <tr>
+              <th class="p-2.5">Lớp</th><th class="p-2.5 text-left">GVCN</th>
+              <th class="p-2.5">Điểm HKI</th><th class="p-2.5">Thứ HKI</th>
+              <th class="p-2.5">Điểm HKII</th><th class="p-2.5">Thứ HKII</th>
+              <th class="p-2.5 bg-orange-700">Tổng QĐ<br/>(HKI + 2×HKII)</th>
+              <th class="p-2.5 bg-blue-900">TB Cả năm</th>
+              <th class="p-2.5 bg-emerald-800">Xếp thứ</th>
+              <th class="p-2.5">Lượt VP</th>
+              <th class="p-2.5 text-left">Đề xuất danh hiệu</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-center">
+            ${dataObj.rows.map(r => `
+              <tr class="hover:bg-blue-50/40">
+                <td class="p-2 font-extrabold text-blue-900">${r.cls}</td>
+                <td class="p-2 text-left text-slate-600">${esc(r.gvcn)}</td>
+                <td class="p-2">${r.hk1Score}</td><td class="p-2 text-slate-500">#${r.hk1Rank}</td>
+                <td class="p-2">${r.hk2Score}</td><td class="p-2 text-slate-500">#${r.hk2Rank}</td>
+                <td class="p-2 font-extrabold text-orange-700 bg-orange-50/40">${r.weightedSum}</td>
+                <td class="p-2 font-bold text-blue-800">${r.weightedAvg}</td>
+                <td class="p-2 font-extrabold text-emerald-700 bg-emerald-50/50">#${r.totalRank}</td>
+                <td class="p-2">${r.violationCount}</td>
+                <td class="p-2 text-left"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${r.totalRank <= 10 && !r.hasSevere ? 'bg-emerald-100 text-emerald-800' : (r.totalRank <= 18 && !r.hasSevere ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-600')}">${esc(r.suggestedTitle)}</span></td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <h4 class="text-sm font-extrabold text-slate-800 mt-5 mb-2">Phụ lục Thống kê Lỗi vi phạm HS Cả năm (${dataObj.violations.length} lượt)</h4>
+      <div class="max-h-72 overflow-y-auto scrollbar-thin border border-slate-200 rounded-xl">${renderAppendixTableHtml(dataObj.violations)}</div>
+    `;
+  }
+
+  document.getElementById('btnRepExcel').addEventListener('click', () => exportExcelReport(title, subtitle, mode, dataObj));
+  document.getElementById('btnRepPrint').addEventListener('click', () => printReport(title, subtitle, mode, dataObj));
+}
+
+function renderExportButtonsHtml() {
+  return `
+    <div class="flex items-center gap-2">
+      <button id="btnRepExcel" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1">
+        <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Xuất Excel (.xlsx)
+      </button>
+      <button id="btnRepPrint" class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-1">
+        <i data-lucide="printer" class="w-3.5 h-3.5"></i> In / PDF
+      </button>
+    </div>`;
+}
+
+function renderSummaryTableHtml(rows, includeDoan) {
+  return `
+    <div class="overflow-x-auto scrollbar-thin border border-slate-200 rounded-xl">
+      <table class="w-full text-xs">
+        <thead class="bg-blue-950 text-white text-center">
+          <tr>
+            <th class="p-2.5">Lớp</th><th class="p-2.5 text-left">GVCN</th><th class="p-2.5">Số tuần</th>
+            <th class="p-2.5">Tổng Học tập</th><th class="p-2.5">Thứ HT</th>
+            <th class="p-2.5">Tổng Nề nếp</th><th class="p-2.5">Thứ NN</th>
+            ${includeDoan ? '<th class="p-2.5 bg-orange-700">HĐ Đoàn<br/>(Gốc 100 + C - T)</th>' : ''}
+            <th class="p-2.5 bg-emerald-800">Tổng Thi đua</th><th class="p-2.5 bg-emerald-900">Xếp thứ</th><th class="p-2.5">Lượt VP</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 text-center">
+          ${rows.map(r => `
+            <tr class="hover:bg-blue-50/40">
+              <td class="p-2 font-extrabold text-blue-900">${r.cls}</td>
+              <td class="p-2 text-left text-slate-600">${esc(r.gvcn)}</td>
+              <td class="p-2">${r.weeksCount}</td>
+              <td class="p-2 font-bold text-blue-800">${r.acadScore}</td><td class="p-2">#${r.acadRank}</td>
+              <td class="p-2 font-bold text-orange-700">${r.discScore}</td><td class="p-2">#${r.discRank}</td>
+              ${includeDoan ? `<td class="p-2 font-bold text-orange-800 bg-orange-50/40">${r.doanScore} <span class="text-[10px] font-normal text-slate-500">(+${r.doanPlus}/-${r.doanMinus})</span></td>` : ''}
+              <td class="p-2 font-extrabold text-emerald-800 bg-emerald-50/50">${r.totalScore}</td>
+              <td class="p-2 font-extrabold">#${r.totalRank}</td>
+              <td class="p-2 ${r.violationCount > 0 ? 'text-red-600 font-bold' : 'text-slate-400'}">${r.violationCount}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function openDoanModal(semKey) {
+  const byCls = state.doanScores[semKey] || {};
+  const html = `
+    <p class="text-xs text-slate-500 mb-3">Điểm gốc 100đ. Điểm cộng giải cấp Trường (+20/+15/+10/+5), Cụm (+30/+25/+20/+15), Sở (+40/+35/+30/+25); Điểm trừ không tham gia (-15), trực tuần/lao động (-20).</p>
+    <div class="max-h-72 overflow-y-auto border border-slate-200 rounded-xl">
+      <table class="w-full text-xs">
+        <thead class="bg-slate-50 sticky top-0">
+          <tr><th class="p-1.5">Lớp</th><th class="p-1.5">Cộng (+)</th><th class="p-1.5">Trừ (-)</th><th class="p-1.5">Ghi chú</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${CLASSES_INFO.map(c => {
+            const d = byCls[c.cls] || { base: 100, plus: 0, minus: 0, note: '' };
+            return `<tr data-dcls="${c.cls}">
+              <td class="p-1.5 font-bold text-center">${c.cls}</td>
+              <td class="p-1 text-center"><input type="number" min="0" data-df="plus" value="${d.plus}" class="w-16 text-center border border-slate-300 rounded px-1 py-0.5" /></td>
+              <td class="p-1 text-center"><input type="number" min="0" data-df="minus" value="${d.minus}" class="w-16 text-center border border-slate-300 rounded px-1 py-0.5" /></td>
+              <td class="p-1"><input type="text" data-df="note" value="${esc(d.note || '')}" class="w-full border border-slate-300 rounded px-1.5 py-0.5" /></td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>`;
+  openModal(`Điểm Hoạt động Đoàn (${semKey === 'HK1' ? 'Học kỳ I' : 'Học kỳ II'})`, html, [
+    { label: 'Đóng', cls: 'px-4 py-2 rounded-lg text-xs font-bold bg-slate-200 text-slate-700' },
+    {
+      label: 'Lưu điểm Đoàn', cls: 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white',
+      onClick: () => {
+        state.doanScores[semKey] = {};
+        document.querySelectorAll('#modalBody tr[data-dcls]').forEach(tr => {
+          state.doanScores[semKey][tr.dataset.dcls] = {
+            base: 100,
+            plus: Number(tr.querySelector('[data-df="plus"]').value || 0),
+            minus: Number(tr.querySelector('[data-df="minus"]').value || 0),
+            note: tr.querySelector('[data-df="note"]').value.trim()
+          };
+        });
+        saveState();
+        renderApp();
+        showToast('Đã lưu điểm Hoạt động Đoàn!', 'success');
+      }
+    }
+  ]);
+}
+
+/* ======================== AUTH & INIT ======================== */
+function initAuth() {
+  const quickSel = document.getElementById('quickLoginSelect');
+  quickSel.innerHTML = '<option value="">-- Chọn nhanh Admin / BGH / GVCN --</option>' +
+    ALL_ACCOUNTS.map(a => `<option value="${esc(a.email)}">${esc(a.title)} — ${esc(a.name)} (${esc(a.email)})</option>`).join('');
+
+  quickSel.addEventListener('change', e => {
+    if (!e.target.value) return;
+    document.getElementById('loginEmail').value = e.target.value;
+    document.getElementById('loginPassword').value = getPasswordFor(e.target.value);
+  });
+
+  if (state.cloudUrl) {
+    const b = document.getElementById('loginCloudBanner');
+    b.className = 'text-[11px] text-center rounded-lg px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold';
+    b.textContent = 'Đã kết nối Google Apps Script Cloud Sync';
+  }
+
+  document.getElementById('loginForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+    const pwd = document.getElementById('loginPassword').value;
+    const acc = getAccount(email);
+    const errEl = document.getElementById('loginError');
+
+    if (!acc || pwd !== getPasswordFor(email)) {
+      errEl.textContent = 'Sai email trường cấp hoặc mật khẩu. Mật khẩu mặc định là Nguyendu1976@.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    errEl.classList.add('hidden');
+    currentUser = acc;
+    currentTab = getVisibleTabs()[0].id;
+    document.getElementById('loginView').classList.add('hidden');
+    document.getElementById('appView').classList.remove('hidden');
+    renderApp();
+    showToast(`Xin chào ${acc.name} (${acc.title})!`, 'success');
+  });
+
+  document.getElementById('btnLogout').addEventListener('click', () => {
+    currentUser = null;
+    document.getElementById('appView').classList.add('hidden');
+    document.getElementById('loginView').classList.remove('hidden');
+    document.getElementById('loginPassword').value = '';
+  });
+
+  document.getElementById('btnCloudQuickSync').addEventListener('click', () => {
+    openModal('Đồng bộ Cloud (Google Sheets)', '<p>Chọn thao tác đồng bộ dữ liệu với Google Sheets:</p>', [
+      { label: 'Tải về từ Cloud (Pull)', cls: 'px-3 py-2 rounded-lg text-xs font-bold bg-slate-700 text-white', onClick: pullFromCloud },
+      { label: 'Đẩy lên Cloud (Push)', cls: 'px-3 py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white', onClick: pushToCloud }
+    ]);
+  });
+
+  document.getElementById('btnChangePwd').addEventListener('click', () => {
+    openModal('Đổi mật khẩu cá nhân', `
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Mật khẩu hiện tại</label>
+          <input id="oldPwd" type="password" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Mật khẩu mới (tối thiểu 6 ký tự)</label>
+          <input id="newPwd" type="password" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2" />
+        </div>
+      </div>`, [
+      { label: 'Hủy', cls: 'px-4 py-2 rounded-lg text-xs font-bold bg-slate-200 text-slate-700' },
+      {
+        label: 'Cập nhật mật khẩu', cls: 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white',
+        close: false,
+        onClick: () => {
+          const oldP = document.getElementById('oldPwd').value;
+          const newP = document.getElementById('newPwd').value;
+          if (oldP !== getPasswordFor(currentUser.email)) {
+            showToast('Mật khẩu hiện tại không đúng!', 'error'); return;
+          }
+          if (newP.length < 6) {
+            showToast('Mật khẩu mới phải có ít nhất 6 ký tự.', 'warn'); return;
+          }
+          state.passwords[currentUser.email.toLowerCase()] = newP;
+          saveState();
+          closeModal();
+          showToast('Đổi mật khẩu thành công!', 'success');
+        }
+      }
+    ]);
+  });
+
+  document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+  lucide.createIcons();
+}
+
+window.addEventListener('DOMContentLoaded', initAuth);
+</script>
+</body>
+</html>
