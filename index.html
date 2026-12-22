@@ -1286,6 +1286,131 @@ function printReport(title, subtitle, mode, dataObj) {
   window.print();
 }
 
+function exportViolationsExcel(weekId, violations, clsFilter = '') {
+  if (typeof XLSX === 'undefined') {
+    showToast('Thư viện xuất Excel đang tải, vui lòng thử lại sau vài giây.', 'warn');
+    return;
+  }
+  const wMeta = getWeekMeta(weekId);
+  const cfg = state.weekConfigs[weekId] || {};
+  const scopeText = clsFilter ? `Lớp ${clsFilter}` : 'Toàn trường (26 lớp)';
+  const subtitle = `${wMeta.label} (${cfg.semester === 'HK2' ? 'HKII' : 'HKI'}${cfg.startDate ? ', từ ' + formatDateVN(cfg.startDate) + ' đến ' + formatDateVN(cfg.endDate) : ''}) · Phạm vi: ${scopeText}`;
+  const sorted = [...(violations || [])].sort((a, b) => a.cls.localeCompare(b.cls) || a.date.localeCompare(b.date));
+  const totalPts = sorted.reduce((s, v) => s + Number(v.points || 0), 0);
+
+  const rows = [
+    [PROVINCE_DEPT + ' - ' + SCHOOL_NAME],
+    ['DANH SÁCH HỌC SINH VI PHẠM NỀ NẾP'],
+    [subtitle],
+    [],
+    ['STT', 'Họ và tên học sinh', 'Lớp', 'Thứ / Ngày', 'Buổi', 'Nhóm lỗi', 'Lỗi vi phạm cụ thể', 'Điểm bị trừ', 'Ghi chú', 'Người ghi nhận']
+  ];
+  if (sorted.length) {
+    sorted.forEach((v, idx) => {
+      const cat = DISCIPLINE_CATEGORIES.find(c => c.key === v.catKey);
+      rows.push([
+        idx + 1,
+        v.studentName,
+        v.cls,
+        `${getDayOfWeekVN(v.date)}, ${formatDateVN(v.date)}`,
+        v.session,
+        cat ? cat.shortLabel : v.catKey,
+        v.violationName,
+        v.points > 0 ? -Number(v.points) : 0,
+        v.note || '',
+        v.createdBy || ''
+      ]);
+    });
+    rows.push(['', `Tổng cộng: ${sorted.length} lượt vi phạm`, '', '', '', '', '', totalPts > 0 ? -totalPts : 0, '', '']);
+  } else {
+    rows.push(['', 'Không có học sinh vi phạm trong phạm vi đã chọn', '', '', '', '', '', 0, '', '']);
+  }
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [
+    { wch: 6 }, { wch: 24 }, { wch: 8 }, { wch: 18 }, { wch: 8 },
+    { wch: 16 }, { wch: 32 }, { wch: 12 }, { wch: 22 }, { wch: 20 }
+  ];
+  XLSX.utils.book_append_sheet(wb, ws, 'DS_Hoc_sinh_vi_pham');
+  const fname = `DS_Vi_pham_HS_${weekId}${clsFilter ? '_' + clsFilter : ''}.xlsx`;
+  XLSX.writeFile(wb, fname);
+  showToast(`Đã xuất tệp Excel (${sorted.length} lượt vi phạm)!`, 'success');
+}
+
+function printViolationsPdf(weekId, violations, clsFilter = '') {
+  const today = new Date();
+  const dateStr = `Nam Minh, ngày ${today.getDate()} tháng ${today.getMonth() + 1} năm ${today.getFullYear()}`;
+  const wMeta = getWeekMeta(weekId);
+  const cfg = state.weekConfigs[weekId] || {};
+  const scopeText = clsFilter ? `Lớp ${clsFilter}` : 'Toàn trường (26 lớp)';
+  const subtitle = `${wMeta.label} (${cfg.semester === 'HK2' ? 'HKII' : 'HKI'}${cfg.startDate ? ', từ ' + formatDateVN(cfg.startDate) + ' đến ' + formatDateVN(cfg.endDate) : ''}) · Phạm vi: ${scopeText}`;
+  const sorted = [...(violations || [])].sort((a, b) => a.cls.localeCompare(b.cls) || a.date.localeCompare(b.date));
+  const totalPts = sorted.reduce((s, v) => s + Number(v.points || 0), 0);
+
+  document.getElementById('printArea').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-size:12px;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <img src="${getActiveSchoolLogoSrc()}" alt="Logo THPT Nguyễn Du" style="width:48px;height:48px;border-radius:50%;object-fit:cover;" />
+        <div style="text-align:center;">
+          <div>${PROVINCE_DEPT}</div>
+          <div style="font-weight:bold;">${SCHOOL_NAME}</div>
+        </div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-weight:bold;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+        <div style="font-weight:bold;text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</div>
+        <div style="font-style:italic;margin-top:4px;">${dateStr}</div>
+      </div>
+    </div>
+    <h2 style="text-align:center;font-weight:bold;font-size:16px;margin:8px 0 4px;">DANH SÁCH HỌC SINH VI PHẠM NỀ NẾP</h2>
+    <p style="text-align:center;font-size:12px;margin-bottom:14px;">${esc(subtitle)}</p>
+    <table>
+      <thead>
+        <tr style="background:#e2e8f0;font-weight:bold;text-align:center;">
+          <th>STT</th>
+          <th>Họ và tên học sinh</th>
+          <th>Lớp</th>
+          <th>Thứ / Ngày / Buổi</th>
+          <th>Lỗi vi phạm cụ thể</th>
+          <th>Điểm bị trừ</th>
+          <th>Ghi chú</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${sorted.length ? sorted.map((v, i) => `
+          <tr>
+            <td style="text-align:center;">${i + 1}</td>
+            <td style="font-weight:bold;">${esc(v.studentName)}</td>
+            <td style="text-align:center;font-weight:bold;">${esc(v.cls)}</td>
+            <td style="text-align:center;white-space:nowrap;">${getDayOfWeekVN(v.date)}, ${formatDateVN(v.date)} (${esc(v.session)})</td>
+            <td>${esc(v.violationName)}</td>
+            <td style="text-align:center;font-weight:bold;">${v.points > 0 ? '-' + v.points : '0'}</td>
+            <td>${esc(v.note || '')}</td>
+          </tr>`).join('') + `
+          <tr style="background:#f8fafc;font-weight:bold;">
+            <td colspan="5" style="text-align:right;">Tổng cộng (${sorted.length} lượt vi phạm):</td>
+            <td style="text-align:center;">${totalPts > 0 ? '-' + totalPts : '0'}</td>
+            <td></td>
+          </tr>`
+        : '<tr><td colspan="7" style="text-align:center;padding:14px;">Không có học sinh vi phạm trong phạm vi đã chọn.</td></tr>'}
+      </tbody>
+    </table>
+    <div style="display:flex;justify-content:space-between;margin-top:24px;font-size:12px;text-align:center;">
+      <div style="width:45%;">
+        <div style="font-weight:bold;">NGƯỜI LẬP BIỂU / BÍ THƯ ĐOÀN TRƯỜNG</div>
+        <div style="margin-top:48px;font-weight:bold;">Nguyễn Thị Hồng Hạnh</div>
+      </div>
+      <div style="width:45%;">
+        <div style="font-weight:bold;">XÁC NHẬN CỦA BAN GIÁM HIỆU</div>
+        <div style="margin-top:48px;font-weight:bold;">&nbsp;</div>
+      </div>
+    </div>
+    <p style="margin-top:18px;text-align:center;font-size:10px;color:#475569;">${FOOTER_BRAND_TEXT}</p>
+  `;
+  window.print();
+}
+
 /* ======================== NAVIGATION & RENDER ======================== */
 function getVisibleTabs() {
   if (!currentUser) return [];
@@ -1790,7 +1915,7 @@ function renderConductView(main) {
   // Real-time default day: today if Mon-Sat in week (or add today as first real-time option if Mon-Sat)
   const dayOptions = [...weekDays];
   if (!todayIsSun && !dayOptions.some(d => d.iso === todayIso)) {
-    dayOptions.unshift({ iso: todayIso, label: getDayOfWeekVN(todayIso), fullLabel: `${getDayOfWeekVN(todayIso)} — Ngày ${formatDateVN(todayIso)} (Hôm nay)` });
+    dayOptions.unshift({ iso: todayIso, label: getDayOfWeekVN(todayIso), fullLabel: `${getDayOfWeekVN(todayIso)} — Ngày ${formatDateVN(todayIso)}` });
   }
   const defaultDate = !todayIsSun ? todayIso : (dayOptions[0] ? dayOptions[0].iso : todayIso);
   const weekViols = state.violations.filter(v => v.weekId === wid).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -1883,10 +2008,27 @@ function renderConductView(main) {
       <div>
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
           <h3 class="text-sm font-extrabold text-slate-800">Danh sách vi phạm đã ghi nhận (${weekViols.length} lượt)</h3>
-          <select id="filterViolClass" class="text-xs font-semibold border border-slate-300 rounded-xl px-3 py-1.5 bg-white">
-            <option value="">Tất cả 26 lớp</option>
-            ${CLASSES_INFO.map(c => `<option value="${c.cls}">${c.cls}</option>`).join('')}
-          </select>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filterViolClass" class="text-xs font-semibold border border-slate-300 rounded-xl px-3 py-1.5 bg-white">
+              <option value="">Tất cả 26 lớp</option>
+              ${CLASSES_INFO.map(c => `<option value="${c.cls}">${c.cls}</option>`).join('')}
+            </select>
+            <div class="relative" id="violExportDropdownWrap">
+              <button type="button" id="btnViolExportToggle" class="px-3.5 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>Xuất danh sách vi phạm</span>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+              </button>
+              <div id="violExportMenu" class="hidden absolute right-0 mt-1.5 w-48 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-30">
+                <button type="button" id="btnExportViolExcel" class="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 flex items-center gap-2">
+                  <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i> Xuất tệp Excel (.xlsx)
+                </button>
+                <button type="button" id="btnExportViolPdf" class="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2">
+                  <i data-lucide="file-text" class="w-4 h-4 text-blue-600"></i> Xuất / In tệp PDF
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="overflow-x-auto scrollbar-thin border border-slate-200 rounded-xl">
           <table class="w-full text-xs">
@@ -1976,6 +2118,31 @@ function renderConductView(main) {
   document.getElementById('vCategory').addEventListener('change', populateItems);
   document.getElementById('vItem').addEventListener('change', updatePointBadge);
   document.getElementById('filterViolClass').addEventListener('change', e => renderViolRows(e.target.value));
+
+  const expToggle = document.getElementById('btnViolExportToggle');
+  const expMenu = document.getElementById('violExportMenu');
+  if (expToggle && expMenu) {
+    expToggle.addEventListener('click', e => {
+      e.stopPropagation();
+      expMenu.classList.toggle('hidden');
+    });
+    document.getElementById('btnExportViolExcel').addEventListener('click', () => {
+      expMenu.classList.add('hidden');
+      const clsFilter = document.getElementById('filterViolClass').value;
+      const filtered = weekViols.filter(v => !clsFilter || v.cls === clsFilter);
+      exportViolationsExcel(wid, filtered, clsFilter);
+    });
+    document.getElementById('btnExportViolPdf').addEventListener('click', () => {
+      expMenu.classList.add('hidden');
+      const clsFilter = document.getElementById('filterViolClass').value;
+      const filtered = weekViols.filter(v => !clsFilter || v.cls === clsFilter);
+      printViolationsPdf(wid, filtered, clsFilter);
+    });
+    document.addEventListener('click', ev => {
+      const wrap = document.getElementById('violExportDropdownWrap');
+      if (wrap && !wrap.contains(ev.target)) expMenu.classList.add('hidden');
+    }, { once: false });
+  }
 
   document.getElementById('violationForm').addEventListener('submit', e => {
     e.preventDefault();
